@@ -95,6 +95,7 @@ export default function OrderTracking() {
 
   // Keep everything important in view.
   useEffect(() => {
+    if (!mapReady) return;
     const points = [dropoff, pickup, driver, ...route, ...(road?.coords ?? [])].filter(Boolean) as Coord[];
     fitPoints(camera.current, points, { top: 120, right: 60, bottom: sheetHeight + 40, left: 60 });
   }, [order?.id, delivery?.status, location?.delivery_id, mapReady, sheetHeight, route.length > 1, road?.coords.length]); // eslint-disable-line react-hooks/exhaustive-deps

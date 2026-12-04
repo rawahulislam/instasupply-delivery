@@ -69,7 +69,7 @@ export default function DeliveryDetail() {
   const road = useRoadRoute(hub, door);
 
   useEffect(() => {
-    if (!hub || !door) return;
+    if (!mapReady || !hub || !door) return;
     fitPoints(camera.current, [hub, door, ...(road?.coords ?? [])], { top: 120, right: 60, bottom: sheetHeight + 40, left: 60 });
   }, [d?.id, mapReady, sheetHeight, road?.coords.length]); // eslint-disable-line react-hooks/exhaustive-deps
 

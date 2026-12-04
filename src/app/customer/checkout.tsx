@@ -12,7 +12,7 @@ import { Banner, Button, Card, Divider, Field, Row, Screen, Txt } from '@/compon
 import { callFunction, errorMessage } from '@/lib/api';
 import { useCart } from '@/lib/cart';
 import { money } from '@/lib/format';
-import { MAP_STYLE, toLngLat } from '@/lib/maps';
+import { MAP_STYLE, moveCamera, toLngLat } from '@/lib/maps';
 import { supabase } from '@/lib/supabase';
 import type { Product } from '@/lib/types';
 import { colors, radius, space } from '@/theme';
@@ -53,7 +53,7 @@ export default function Checkout() {
     const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
     const next = { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
     setPin(next);
-    camera.current?.flyTo({ center: toLngLat(next), zoom: 16, duration: 600 });
+    moveCamera(() => camera.current?.flyTo({ center: toLngLat(next), zoom: 16, duration: 600 }));
     const [place] = await Location.reverseGeocodeAsync(next).catch(() => []);
     if (place) {
       const line = [place.streetNumber, place.street].filter(Boolean).join(' ');

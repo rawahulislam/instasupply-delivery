@@ -16,8 +16,21 @@ function boundsOf(points: Coord[]): LngLatBounds {
   return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
 }
 
+/**
+ * Runs a camera command. On iOS the native camera can be missing for a moment
+ * (still mounting, or the screen is closing) and the call rejects with
+ * "Invalid reactTag"; a skipped camera move is harmless, so it's ignored.
+ */
+export function moveCamera(run: () => unknown) {
+  try {
+    Promise.resolve(run()).catch(() => {});
+  } catch {
+    // same as above, thrown synchronously
+  }
+}
+
 /** Frames every point, leaving room for the overlays at the top and bottom. */
 export function fitPoints(camera: CameraRef | null, points: Coord[], padding: ViewPadding) {
   if (!camera || points.length < 2) return;
-  camera.fitBounds(boundsOf(points), { padding, duration: 600 });
+  moveCamera(() => camera.fitBounds(boundsOf(points), { padding, duration: 600 }));
 }
