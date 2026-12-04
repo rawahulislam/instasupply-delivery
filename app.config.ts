@@ -1,0 +1,67 @@
+import fs from 'node:fs';
+import type { ExpoConfig } from 'expo/config';
+
+// Public keys only. Secrets live in Supabase function secrets, never in the app.
+const googleServicesFile = process.env.GOOGLE_SERVICES_JSON ?? './google-services.json';
+
+const config: ExpoConfig = {
+  name: 'InstaSupply',
+  slug: 'instasupply-delivery',
+  scheme: 'instasupply',
+  version: '1.0.0',
+  orientation: 'portrait',
+  icon: './assets/icon.png',
+  userInterfaceStyle: 'dark',
+  backgroundColor: '#0B0B0D',
+  ios: {
+    bundleIdentifier: 'ca.instasupply.delivery',
+    supportsTablet: false,
+    infoPlist: {
+      UIBackgroundModes: ['location', 'remote-notification'],
+      ITSAppUsesNonExemptEncryption: false,
+    },
+  },
+  android: {
+    package: 'ca.instasupply.delivery',
+    ...(fs.existsSync(googleServicesFile) ? { googleServicesFile } : {}),
+    adaptiveIcon: {
+      backgroundColor: '#0B0B0D',
+      foregroundImage: './assets/android-icon-foreground.png',
+      backgroundImage: './assets/android-icon-background.png',
+      monochromeImage: './assets/android-icon-monochrome.png',
+    },
+    permissions: ['POST_NOTIFICATIONS'],
+    predictiveBackGestureEnabled: false,
+  },
+  plugins: [
+    'expo-router',
+    'expo-secure-store',
+    'expo-dev-client',
+    [
+      'expo-location',
+      {
+        locationWhenInUsePermission: 'InstaSupply uses your location to set the delivery address and to navigate.',
+        locationAlwaysAndWhenInUsePermission:
+          'While you are delivering, InstaSupply shares your location with the customer, even when the app is in the background.',
+        isIosBackgroundLocationEnabled: true,
+        isAndroidBackgroundLocationEnabled: true,
+        isAndroidForegroundServiceEnabled: true,
+      },
+    ],
+    ['expo-notifications', { color: '#C8F135' }],
+    [
+      'react-native-maps',
+      {
+        iosGoogleMapsApiKey: process.env.GOOGLE_MAPS_IOS_API_KEY,
+        androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_ANDROID_API_KEY,
+      },
+    ],
+    ['@stripe/stripe-react-native', { merchantIdentifier: 'merchant.ca.instasupply.delivery', enableGooglePay: false }],
+    'expo-build-properties',
+  ],
+  extra: {
+    eas: { projectId: process.env.EAS_PROJECT_ID },
+  },
+};
+
+export default config;
