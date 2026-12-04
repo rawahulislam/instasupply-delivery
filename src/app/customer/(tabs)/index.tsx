@@ -159,13 +159,13 @@ export default function Shop() {
             { icon: Timer, label: 'About 1 hour' },
             { icon: Radar, label: 'Live tracking' },
             { icon: ShieldCheck, label: 'Pay on confirm' },
-          ].map(({ icon: Icon, label }) => (
-            <Row key={label} style={{ gap: 6, flex: 1, justifyContent: 'center' }}>
-              <Icon size={15} color={colors.accent} strokeWidth={2.25} />
-              <Txt variant="label" numberOfLines={1}>
+          ].map(({ icon: Icon, label }, i) => (
+            <View key={label} style={[styles.promiseItem, i > 0 && styles.promiseDivider]}>
+              <Icon size={18} color={colors.accent} strokeWidth={2.25} />
+              <Txt variant="label" numberOfLines={1} style={{ fontSize: 12 }}>
                 {label}
               </Txt>
-            </Row>
+            </View>
           ))}
         </Row>
 
@@ -305,12 +305,13 @@ const styles = StyleSheet.create({
   },
   promise: {
     paddingVertical: space(3),
-    paddingHorizontal: space(2),
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
+  promiseItem: { flex: 1, alignItems: 'center', gap: 6, paddingHorizontal: space(1) },
+  promiseDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border },
   reorder: {
     flexDirection: 'row',
     alignItems: 'center',
