@@ -1,9 +1,23 @@
-import Constants from 'expo-constants';
-import { Platform } from 'react-native';
-import { PROVIDER_GOOGLE } from 'react-native-maps';
+import type { CameraRef, LngLat, LngLatBounds, ViewPadding } from '@maplibre/maplibre-react-native';
 
-// Google Maps on both platforms. iOS crashes at launch if the Google SDK has no
-// key, so a build without GOOGLE_MAPS_IOS_API_KEY falls back to Apple Maps.
-const hasIosKey = Boolean(Constants.expoConfig?.extra?.googleMapsIos);
+// Free vector tiles: OpenFreeMap (OpenStreetMap data). No API key, no billing,
+// no usage limits. MapLibre renders them natively on iOS and Android and shows
+// the required OpenStreetMap attribution.
+// 'liberty' is a standard light street map; 'positron' (grey) and 'dark' also exist.
+export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 
-export const mapProvider = Platform.OS === 'ios' && !hasIosKey ? undefined : PROVIDER_GOOGLE;
+export type Coord = { latitude: number; longitude: number };
+
+export const toLngLat = (c: Coord): LngLat => [c.longitude, c.latitude];
+
+function boundsOf(points: Coord[]): LngLatBounds {
+  const lngs = points.map((p) => p.longitude);
+  const lats = points.map((p) => p.latitude);
+  return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
+}
+
+/** Frames every point, leaving room for the overlays at the top and bottom. */
+export function fitPoints(camera: CameraRef | null, points: Coord[], padding: ViewPadding) {
+  if (!camera || points.length < 2) return;
+  camera.fitBounds(boundsOf(points), { padding, duration: 600 });
+}

@@ -41,16 +41,3 @@ export const shadow = {
   shadowOffset: { width: 0, height: 12 },
   elevation: 12,
 } as const;
-
-// Google Maps dark style that matches the palette.
-export const mapStyle = [
-  { elementType: 'geometry', stylers: [{ color: '#16161a' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#8a8a94' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#16161a' }] },
-  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
-  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2a2a31' }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3a3a44' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0e1622' }] },
-  { featureType: 'administrative', elementType: 'geometry', stylers: [{ visibility: 'off' }] },
-];

@@ -11,7 +11,7 @@ The plan (tables, who can read and write each one, how money moves, assumptions)
 | App | Expo SDK 58 (React Native 0.88, React 19), Expo Router, development build (not Expo Go) |
 | Backend | Supabase: Postgres with RLS, Auth, Realtime, Edge Functions (Deno), pg_cron |
 | Payments | Stripe PaymentIntents and PaymentSheet, test mode. The webhook is the only thing that marks an order paid. |
-| Maps | Google Maps on both platforms (`react-native-maps` with `PROVIDER_GOOGLE`), dark map style |
+| Maps | MapLibre (`@maplibre/maplibre-react-native`) with free OpenFreeMap vector tiles (OpenStreetMap data), dark style. No API key or billing. |
 | Push | Firebase Cloud Messaging HTTP v1, sent straight from the Edge Functions (Android) |
 | Native | `modules/battery-status`: Expo Modules API, Swift (`UIDevice`, `ProcessInfo`) and Kotlin (`BatteryManager`, `PowerManager`) |
 | UI | Custom dark theme and Lucide icons. No emojis. |
@@ -110,13 +110,9 @@ npx supabase functions deploy --use-api      # no Docker needed
 
 Every function checks its own caller. The user functions use `auth.getClaims()` and also require the `second_factor` claim and the right role from the database. The webhook checks Stripe's signature. That's why `verify_jwt` is off in `config.jsonc`, which also keeps the functions working with the new asymmetric JWT signing keys.
 
-### 3. Google Maps
+### 3. Maps
 
-1. In Google Cloud, enable **Maps SDK for Android** and **Maps SDK for iOS**.
-2. Create two keys:
-   - Android: restrict it to package `ca.instasupply.delivery` and your signing SHA-1.
-   - iOS: restrict it to bundle ID `ca.instasupply.delivery`.
-3. Put them in `GOOGLE_MAPS_ANDROID_API_KEY` and `GOOGLE_MAPS_IOS_API_KEY`.
+Nothing to set up. The maps use MapLibre with [OpenFreeMap](https://openfreemap.org) tiles, which are free and need no key. The OpenStreetMap attribution shows on every map. Checkout uses a fixed centre pin: the customer moves the map until the pin is on their door.
 
 ### 4. Push notifications (Android)
 

@@ -49,20 +49,14 @@ const config: ExpoConfig = {
       },
     ],
     ['expo-notifications', { color: '#C8F135' }],
-    [
-      'react-native-maps',
-      {
-        iosGoogleMapsApiKey: process.env.GOOGLE_MAPS_IOS_API_KEY,
-        androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_ANDROID_API_KEY,
-      },
-    ],
+    // Free OpenStreetMap vector maps (OpenFreeMap tiles): no API key or billing.
+    '@maplibre/maplibre-react-native',
     ['@stripe/stripe-react-native', { merchantIdentifier: 'merchant.ca.instasupply.delivery', enableGooglePay: false }],
     // Stripe's iOS SDK resolves through Swift Package Manager, which needs dynamic frameworks.
     ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
   ],
   extra: {
     eas: { projectId: process.env.EAS_PROJECT_ID },
-    googleMapsIos: Boolean(process.env.GOOGLE_MAPS_IOS_API_KEY),
   },
 };
 

@@ -2,19 +2,20 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, Clock3, Home, Loader, Store, Truck, User, XCircle } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import MapView, { Marker, Polyline } from 'react-native-maps';
+import { StatusBar } from 'expo-status-bar';
+import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapPin } from '@/components/MapPin';
 import { Banner, Button, Divider, IconBadge, Pill, Row, Txt } from '@/components/ui';
 import { callFunction, errorMessage } from '@/lib/api';
 import { distanceKm, etaMinutes, money, orderStatusView, shortId } from '@/lib/format';
-import { mapProvider } from '@/lib/maps';
+import { fitPoints, MAP_STYLE, toLngLat } from '@/lib/maps';
 import { supabase } from '@/lib/supabase';
 import { type Delivery, type DriverLocation, one, type Order } from '@/lib/types';
 import { useRealtime } from '@/lib/useRealtime';
 import { useSmoothCoordinate } from '@/lib/useSmoothCoordinate';
-import { colors, mapStyle, radius, shadow, space } from '@/theme';
+import { colors, radius, shadow, space } from '@/theme';
 
 const STEPS = ['Paid', 'Driver assigned', 'Picked up', 'Delivered'] as const;
 
@@ -29,7 +30,10 @@ function stepIndex(order: Order, delivery: Delivery | null) {
 export default function OrderTracking() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const map = useRef<MapView>(null);
+  const camera = useRef<CameraRef>(null);
+  const [mapReady, setMapReady] = useState(false);
+  // Frame the pins in the part of the map the bottom sheet doesn't cover.
+  const [sheetHeight, setSheetHeight] = useState(0);
   const [order, setOrder] = useState<Order | null>(null);
   const [location, setLocation] = useState<DriverLocation | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -72,13 +76,8 @@ export default function OrderTracking() {
   // Keep everything important in view.
   useEffect(() => {
     const points = [dropoff, pickup, driver].filter(Boolean) as { latitude: number; longitude: number }[];
-    if (points.length > 1) {
-      map.current?.fitToCoordinates(points, {
-        edgePadding: { top: 120, right: 60, bottom: 420, left: 60 },
-        animated: true,
-      });
-    }
-  }, [order?.id, delivery?.status, location?.delivery_id]); // eslint-disable-line react-hooks/exhaustive-deps
+    fitPoints(camera.current, points, { top: 120, right: 60, bottom: sheetHeight + 40, left: 60 });
+  }, [order?.id, delivery?.status, location?.delivery_id, mapReady, sheetHeight]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const eta = useMemo(() => {
     if (!location || !order || delivery?.status !== 'picked_up') return null;
@@ -134,37 +133,46 @@ export default function OrderTracking() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <MapView
-        ref={map}
-        provider={mapProvider}
-        style={StyleSheet.absoluteFill}
-        customMapStyle={mapStyle}
-        initialRegion={{ latitude: order.dropoff_lat, longitude: order.dropoff_lng, latitudeDelta: 0.05, longitudeDelta: 0.05 }}>
+      {/* Light map under the status bar: dark icons. */}
+      <StatusBar style="dark" />
+      <Map style={StyleSheet.absoluteFill} mapStyle={MAP_STYLE} logo={false} compass={false} onDidFinishLoadingMap={() => setMapReady(true)}>
+        <Camera ref={camera} initialViewState={{ center: [order.dropoff_lng, order.dropoff_lat], zoom: 13 }} />
+        {driver && dropoff && delivery?.status === 'picked_up' ? (
+          <GeoJSONSource
+            id="route"
+            data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [toLngLat(driver), toLngLat(dropoff)] } }}>
+            {/* Dark casing keeps the lime line readable on the light map. */}
+            <Layer id="route-casing" type="line" paint={{ 'line-color': colors.bg, 'line-width': 7 }} layout={{ 'line-cap': 'round' }} />
+            <Layer
+              id="route-line"
+              type="line"
+              paint={{ 'line-color': colors.accent, 'line-width': 3.5, 'line-dasharray': [2, 2] }}
+              layout={{ 'line-cap': 'round' }}
+            />
+          </GeoJSONSource>
+        ) : null}
         {pickup ? (
-          <Marker coordinate={pickup} anchor={{ x: 0.5, y: 0.5 }} title="InstaSupply Hub">
+          <Marker id="pickup" lngLat={toLngLat(pickup)}>
             <MapPin icon={Store} tint={colors.info} />
           </Marker>
         ) : null}
         {dropoff ? (
-          <Marker coordinate={dropoff} anchor={{ x: 0.5, y: 0.5 }} title="You">
+          <Marker id="dropoff" lngLat={toLngLat(dropoff)}>
             <MapPin icon={Home} tint={colors.text} />
           </Marker>
         ) : null}
         {driver ? (
-          <Marker coordinate={driver} anchor={{ x: 0.5, y: 0.5 }} title={delivery?.driver_name ?? 'Driver'}>
+          <Marker id="driver" lngLat={toLngLat(driver)}>
             <MapPin icon={Truck} large />
           </Marker>
         ) : null}
-        {driver && dropoff && delivery?.status === 'picked_up' ? (
-          <Polyline coordinates={[driver, dropoff]} strokeColor={colors.accent} strokeWidth={3} lineDashPattern={[8, 8]} />
-        ) : null}
-      </MapView>
+      </Map>
 
       <Pressable onPress={() => router.back()} style={[styles.back, { top: insets.top + space(2) }]} hitSlop={10}>
         <ChevronLeft size={22} color={colors.text} />
       </Pressable>
 
-      <View style={[styles.sheet, shadow, { paddingBottom: insets.bottom + space(4) }]}>
+      <View onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)} style={[styles.sheet, shadow, { paddingBottom: insets.bottom + space(4) }]}>
         <View style={styles.grabber} />
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space(4) }}>
           <Row style={{ justifyContent: 'space-between' }}>

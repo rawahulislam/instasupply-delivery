@@ -5,17 +5,17 @@ import { router } from 'expo-router';
 import { ChevronLeft, CreditCard, Crosshair, Home, Lock, MapPin } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import { Camera, type CameraRef, Map } from '@maplibre/maplibre-react-native';
 
 import { MapPin as Pin } from '@/components/MapPin';
 import { Banner, Button, Card, Divider, Field, Row, Screen, Txt } from '@/components/ui';
 import { callFunction, errorMessage } from '@/lib/api';
 import { useCart } from '@/lib/cart';
 import { money } from '@/lib/format';
-import { mapProvider } from '@/lib/maps';
+import { MAP_STYLE, toLngLat } from '@/lib/maps';
 import { supabase } from '@/lib/supabase';
 import type { Product } from '@/lib/types';
-import { colors, mapStyle, radius, space } from '@/theme';
+import { colors, radius, space } from '@/theme';
 
 const TORONTO = { latitude: 43.6532, longitude: -79.3832 };
 
@@ -29,7 +29,7 @@ export default function Checkout() {
   const [pin, setPin] = useState(TORONTO);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const map = useRef<MapView>(null);
+  const camera = useRef<CameraRef>(null);
   // One key per checkout: a double tap or retry returns the same order and PaymentIntent.
   const checkoutKey = useRef(Crypto.randomUUID());
 
@@ -51,7 +51,7 @@ export default function Checkout() {
     const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
     const next = { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
     setPin(next);
-    map.current?.animateToRegion({ ...next, latitudeDelta: 0.01, longitudeDelta: 0.01 }, 400);
+    camera.current?.flyTo({ center: toLngLat(next), zoom: 16, duration: 600 });
     const [place] = await Location.reverseGeocodeAsync(next).catch(() => []);
     if (place) {
       const line = [place.streetNumber, place.street].filter(Boolean).join(' ');
@@ -125,20 +125,21 @@ export default function Checkout() {
         {error ? <Banner tone="danger" title="Payment not completed" body={error} /> : null}
 
         <View style={styles.mapWrap}>
-          <MapView
-            ref={map}
-            provider={mapProvider}
+          {/* The pin stays in the middle; the customer moves the map under it. */}
+          <Map
             style={StyleSheet.absoluteFill}
-            customMapStyle={mapStyle}
-            initialRegion={{ ...TORONTO, latitudeDelta: 0.04, longitudeDelta: 0.04 }}>
-            <Marker
-              draggable
-              coordinate={pin}
-              onDragEnd={(e) => setPin(e.nativeEvent.coordinate)}
-              anchor={{ x: 0.5, y: 0.5 }}>
-              <Pin icon={Home} />
-            </Marker>
-          </MapView>
+            mapStyle={MAP_STYLE}
+            logo={false}
+            compass={false}
+            onRegionDidChange={(e) => {
+              const [longitude, latitude] = e.nativeEvent.center;
+              setPin({ latitude, longitude });
+            }}>
+            <Camera ref={camera} initialViewState={{ center: toLngLat(TORONTO), zoom: 13 }} />
+          </Map>
+          <View pointerEvents="none" style={styles.centerPin}>
+            <Pin icon={Home} />
+          </View>
           <Pressable onPress={useMyLocation} style={styles.locate}>
             <Crosshair size={16} color={colors.onAccent} />
             <Txt variant="label" color={colors.onAccent}>
@@ -153,7 +154,7 @@ export default function Checkout() {
           value={address}
           onChangeText={setAddress}
           placeholder="Unit, street, city"
-          hint="Drag the pin to the exact door."
+          hint="Move the map until the pin is on the exact door."
         />
 
         <Card style={{ gap: space(3) }}>
@@ -208,6 +209,15 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  centerPin: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   locate: {
     position: 'absolute',

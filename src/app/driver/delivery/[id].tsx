@@ -3,7 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { CheckCircle2, ChevronLeft, Home, Navigation, PackageCheck, Store } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import { StatusBar } from 'expo-status-bar';
+import { Camera, type CameraRef, Map, Marker, NativeUserLocation } from '@maplibre/maplibre-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BatteryCard, useBattery } from '@/components/BatteryCard';
@@ -11,12 +12,12 @@ import { MapPin } from '@/components/MapPin';
 import { Banner, Button, Divider, Pill, Row, Txt } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { deliveryStatusView, money, shortId } from '@/lib/format';
-import { mapProvider } from '@/lib/maps';
+import { fitPoints, MAP_STYLE } from '@/lib/maps';
 import { supabase } from '@/lib/supabase';
 import { startTracking, stopTracking, trackingDeliveryId } from '@/lib/tracking';
 import type { Delivery, OrderItem } from '@/lib/types';
 import { useRealtime } from '@/lib/useRealtime';
-import { colors, mapStyle, radius, shadow, space } from '@/theme';
+import { colors, radius, shadow, space } from '@/theme';
 
 type Detail = Delivery & {
   orders: { id: string; customer_name: string; total_cents: number; currency: string; order_items: OrderItem[] } | null;
@@ -26,7 +27,10 @@ export default function DeliveryDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const battery = useBattery();
-  const map = useRef<MapView>(null);
+  const camera = useRef<CameraRef>(null);
+  const [mapReady, setMapReady] = useState(false);
+  // Frame the pins in the part of the map the bottom sheet doesn't cover.
+  const [sheetHeight, setSheetHeight] = useState(0);
   const [d, setD] = useState<Detail | null>(null);
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -60,14 +64,15 @@ export default function DeliveryDetail() {
 
   useEffect(() => {
     if (!d) return;
-    map.current?.fitToCoordinates(
+    fitPoints(
+      camera.current,
       [
         { latitude: d.pickup_lat, longitude: d.pickup_lng },
         { latitude: d.dropoff_lat, longitude: d.dropoff_lng },
       ],
-      { edgePadding: { top: 120, right: 60, bottom: 460, left: 60 }, animated: true },
+      { top: 120, right: 60, bottom: sheetHeight + 40, left: 60 },
     );
-  }, [d?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [d?.id, mapReady, sheetHeight]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function advance(next: 'picked_up' | 'delivered') {
     setBusy(true);
@@ -130,26 +135,24 @@ export default function DeliveryDetail() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <MapView
-        ref={map}
-        provider={mapProvider}
-        style={StyleSheet.absoluteFill}
-        customMapStyle={mapStyle}
-        showsUserLocation
-        initialRegion={{ latitude: d.pickup_lat, longitude: d.pickup_lng, latitudeDelta: 0.05, longitudeDelta: 0.05 }}>
-        <Marker coordinate={{ latitude: d.pickup_lat, longitude: d.pickup_lng }} anchor={{ x: 0.5, y: 0.5 }} title="Pickup">
+      {/* Light map under the status bar: dark icons. */}
+      <StatusBar style="dark" />
+      <Map style={StyleSheet.absoluteFill} mapStyle={MAP_STYLE} logo={false} compass={false} onDidFinishLoadingMap={() => setMapReady(true)}>
+        <Camera ref={camera} initialViewState={{ center: [d.pickup_lng, d.pickup_lat], zoom: 12 }} />
+        <NativeUserLocation />
+        <Marker id="pickup" lngLat={[d.pickup_lng, d.pickup_lat]}>
           <MapPin icon={Store} tint={colors.info} />
         </Marker>
-        <Marker coordinate={{ latitude: d.dropoff_lat, longitude: d.dropoff_lng }} anchor={{ x: 0.5, y: 0.5 }} title="Drop-off">
+        <Marker id="dropoff" lngLat={[d.dropoff_lng, d.dropoff_lat]}>
           <MapPin icon={Home} />
         </Marker>
-      </MapView>
+      </Map>
 
       <Pressable onPress={() => router.back()} style={[styles.back, { top: insets.top + space(2) }]} hitSlop={10}>
         <ChevronLeft size={22} color={colors.text} />
       </Pressable>
 
-      <View style={[styles.sheet, shadow, { paddingBottom: insets.bottom + space(4) }]}>
+      <View onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)} style={[styles.sheet, shadow, { paddingBottom: insets.bottom + space(4) }]}>
         <View style={styles.grabber} />
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space(4) }}>
           <Row style={{ justifyContent: 'space-between' }}>
