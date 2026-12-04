@@ -14,7 +14,7 @@ export interface Profile {
   role: Role;
   full_name: string;
   is_available: boolean;
-  expo_push_token: string | null;
+  push_token: string | null;
 }
 
 export interface Product {

@@ -8,7 +8,7 @@ All tables have RLS on. Every policy also requires a `second_factor` claim in th
 
 | Table | Purpose | Read | Write |
 |---|---|---|---|
-| `profiles` | id = auth user, `role` (customer/driver), name, phone, `expo_push_token`, `is_available` (drivers) | Own row | Own row: name, push token, availability only. A trigger blocks changes to `role` |
+| `profiles` | id = auth user, `role` (customer/driver), name, phone, `push_token` (FCM device token), `is_available` (drivers) | Own row | Own row: name, push token, availability only. A trigger blocks changes to `role` |
 | `products` | Short catalogue, `price_cents`, `currency`, `active` | Any signed-in user | Nobody from the app (migrations/seed only) |
 | `orders` | `customer_id`, `status`, `total_cents`, `currency`, `stripe_payment_intent_id` (unique), drop-off address and lat/lng, timestamps | The customer who owns it; the driver assigned to its delivery | Edge Functions only |
 | `order_items` | `order_id`, `product_id`, `quantity`, `unit_price_cents` (price snapshot) | Same as its order | Edge Functions only |

@@ -15,8 +15,8 @@ serve(async (req) => {
   const assigned = (data ?? []) as string[];
 
   if (assigned.length) {
-    const { data: me } = await admin.from("profiles").select("expo_push_token").eq("id", caller.id).single();
-    await sendPush(assigned.flatMap((id) => newDeliveryPush(me?.expo_push_token, id)));
+    const { data: me } = await admin.from("profiles").select("push_token").eq("id", caller.id).single();
+    await sendPush(assigned.flatMap((id) => newDeliveryPush(me?.push_token, id)));
   }
   return json({ available, assigned });
 });

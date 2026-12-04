@@ -113,6 +113,12 @@ end $$;
 select tests.expect_error($q$update public.orders set status = 'paid'$q$, '42501');
 select tests.expect_error($q$insert into public.orders (customer_id, subtotal_cents, total_cents, idempotency_key, dropoff_address, dropoff_lat, dropoff_lng) values ('c0000000-0000-0000-0000-000000000001', 1, 1, gen_random_uuid(), 'Free stuff', 0, 0)$q$, '42501');
 select tests.expect_error($q$update public.profiles set role = 'driver'$q$, '42501');
+-- Push token: own row only, and only token-shaped values (column grant survives the rename).
+select tests.expect_error($q$update public.profiles set push_token = 'not a token; drop table x'$q$, '23514');
+do $$ begin
+  update public.profiles set push_token = 'fcm_TOKEN-abc:APA91b' || repeat('x', 40);
+  assert (select push_token from public.profiles) like 'fcm_TOKEN-abc:%', 'user can register a push token';
+end $$;
 select tests.expect_error($q$update public.profiles set is_available = true$q$, '42501');
 select tests.expect_error($q$update public.deliveries set status = 'delivered'$q$, '42501');
 select tests.expect_error($q$select * from public.payment_events$q$, '42501');

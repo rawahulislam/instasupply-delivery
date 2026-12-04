@@ -51,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const { data } = await supabase
       .from('profiles')
-      .select('id, role, full_name, is_available, expo_push_token')
+      .select('id, role, full_name, is_available, push_token')
       .eq('id', userId)
       .single();
     setProfile((data as Profile) ?? null);

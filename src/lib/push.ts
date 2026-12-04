@@ -1,4 +1,3 @@
-import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -38,16 +37,14 @@ export async function registerForPush(userId: string): Promise<string | null> {
   }
   if (status !== 'granted') return null;
 
-  const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-  if (!projectId) {
-    console.warn('EAS project id missing; push token not registered');
-    return null;
-  }
-  const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-  await supabase.from('profiles').update({ expo_push_token: token }).eq('id', userId);
+  // Android: the raw FCM token; our Edge Functions send through Firebase directly.
+  // iOS would need an APNs key (paid Apple Developer account), so it is not registered.
+  if (Platform.OS !== 'android') return null;
+  const token = (await Notifications.getDevicePushTokenAsync()).data as string;
+  await supabase.from('profiles').update({ push_token: token }).eq('id', userId);
   return token;
 }
 
 export async function clearPushToken(userId: string) {
-  await supabase.from('profiles').update({ expo_push_token: null }).eq('id', userId);
+  await supabase.from('profiles').update({ push_token: null }).eq('id', userId);
 }
