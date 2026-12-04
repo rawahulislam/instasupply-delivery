@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { CheckCircle2, ChevronLeft, Home, Navigation, PackageCheck, Store } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import MapView, { Marker } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BatteryCard, useBattery } from '@/components/BatteryCard';
@@ -11,6 +11,7 @@ import { MapPin } from '@/components/MapPin';
 import { Banner, Button, Divider, Pill, Row, Txt } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { deliveryStatusView, money, shortId } from '@/lib/format';
+import { mapProvider } from '@/lib/maps';
 import { supabase } from '@/lib/supabase';
 import { startTracking, stopTracking, trackingDeliveryId } from '@/lib/tracking';
 import type { Delivery, OrderItem } from '@/lib/types';
@@ -131,7 +132,7 @@ export default function DeliveryDetail() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <MapView
         ref={map}
-        provider={PROVIDER_GOOGLE}
+        provider={mapProvider}
         style={StyleSheet.absoluteFill}
         customMapStyle={mapStyle}
         showsUserLocation

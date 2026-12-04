@@ -57,10 +57,12 @@ const config: ExpoConfig = {
       },
     ],
     ['@stripe/stripe-react-native', { merchantIdentifier: 'merchant.ca.instasupply.delivery', enableGooglePay: false }],
-    'expo-build-properties',
+    // Stripe's iOS SDK resolves through Swift Package Manager, which needs dynamic frameworks.
+    ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
   ],
   extra: {
     eas: { projectId: process.env.EAS_PROJECT_ID },
+    googleMapsIos: Boolean(process.env.GOOGLE_MAPS_IOS_API_KEY),
   },
 };
 

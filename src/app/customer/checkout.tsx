@@ -5,13 +5,14 @@ import { router } from 'expo-router';
 import { ChevronLeft, CreditCard, Crosshair, Home, Lock, MapPin } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import MapView, { Marker } from 'react-native-maps';
 
 import { MapPin as Pin } from '@/components/MapPin';
 import { Banner, Button, Card, Divider, Field, Row, Screen, Txt } from '@/components/ui';
 import { callFunction, errorMessage } from '@/lib/api';
 import { useCart } from '@/lib/cart';
 import { money } from '@/lib/format';
+import { mapProvider } from '@/lib/maps';
 import { supabase } from '@/lib/supabase';
 import type { Product } from '@/lib/types';
 import { colors, mapStyle, radius, space } from '@/theme';
@@ -126,7 +127,7 @@ export default function Checkout() {
         <View style={styles.mapWrap}>
           <MapView
             ref={map}
-            provider={PROVIDER_GOOGLE}
+            provider={mapProvider}
             style={StyleSheet.absoluteFill}
             customMapStyle={mapStyle}
             initialRegion={{ ...TORONTO, latitudeDelta: 0.04, longitudeDelta: 0.04 }}>

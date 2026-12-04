@@ -2,13 +2,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, Clock3, Home, Loader, Store, Truck, User, XCircle } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
+import MapView, { Marker, Polyline } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapPin } from '@/components/MapPin';
 import { Banner, Button, Divider, IconBadge, Pill, Row, Txt } from '@/components/ui';
 import { callFunction, errorMessage } from '@/lib/api';
 import { distanceKm, etaMinutes, money, orderStatusView, shortId } from '@/lib/format';
+import { mapProvider } from '@/lib/maps';
 import { supabase } from '@/lib/supabase';
 import { type Delivery, type DriverLocation, one, type Order } from '@/lib/types';
 import { useRealtime } from '@/lib/useRealtime';
@@ -135,7 +136,7 @@ export default function OrderTracking() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <MapView
         ref={map}
-        provider={PROVIDER_GOOGLE}
+        provider={mapProvider}
         style={StyleSheet.absoluteFill}
         customMapStyle={mapStyle}
         initialRegion={{ latitude: order.dropoff_lat, longitude: order.dropoff_lng, latitudeDelta: 0.05, longitudeDelta: 0.05 }}>
