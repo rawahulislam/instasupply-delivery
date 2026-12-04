@@ -149,7 +149,7 @@ cd android && ./gradlew assembleRelease -x lintVitalAnalyzeRelease -x lintVitalR
 # -> android/app/build/outputs/apk/release/app-release.apk
 ```
 
-Release lint is skipped because it tries to resolve Stripe's card push-provisioning add-on, whose Google dependency isn't published. The app doesn't use it, and `app.config.ts` adds the matching R8 rule.
+The APK (about 140 MB) contains all four CPU architectures, so it installs on phones and emulators alike. It's signed with the debug key, which is fine for sideloading but not for a store. Release lint is skipped because it tries to resolve Stripe's card push-provisioning add-on, whose Google dependency isn't published. The app doesn't use it, and `app.config.ts` adds the matching R8 rule.
 
 ## Test logins
 
