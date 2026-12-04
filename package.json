@@ -46,7 +46,8 @@
     "lint": "expo lint",
     "test:db": "./scripts/test-db.sh",
     "seed:users": "node --env-file=.env scripts/seed-users.mjs",
-    "test:e2e": "node --env-file=.env --env-file=supabase/.env scripts/smoke-e2e.mjs"
+    "test:e2e": "node --env-file=.env --env-file=supabase/.env scripts/smoke-e2e.mjs",
+    "test:attack": "node --env-file=.env scripts/attack-test.mjs"
   },
   "private": true
 }
