@@ -48,4 +48,4 @@ GoogleService-Info.plist
 modules/*/android/build/
 
 # Seeded test logins (contains the shared test password)
-TEST_LOGINS.local.md
+TEST_LOGINS.local.txt
