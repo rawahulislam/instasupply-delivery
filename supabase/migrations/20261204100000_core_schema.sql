@@ -151,8 +151,9 @@ create table public.delivery_locations (
   updated_at timestamptz not null default now()
 );
 
--- Stripe idempotency log (not exposed through the API).
-create table private.payment_events (
+-- Stripe idempotency log. RLS on with no policies and no grants: only the
+-- service role (webhook) can touch it.
+create table public.payment_events (
   stripe_event_id text primary key,
   type text not null,
   order_id uuid,
@@ -197,6 +198,7 @@ alter table public.orders enable row level security;
 alter table public.order_items enable row level security;
 alter table public.deliveries enable row level security;
 alter table public.delivery_locations enable row level security;
+alter table public.payment_events enable row level security;
 
 create policy "own profile" on public.profiles for select to authenticated
   using (id = (select auth.uid()) and (select public.is_verified()));
