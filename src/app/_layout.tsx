@@ -14,7 +14,7 @@ import * as Notifications from 'expo-notifications';
 import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BrandIntro } from '@/components/BrandIntro';
@@ -57,7 +57,14 @@ export default function RootLayout() {
     PlusJakartaSans_700Bold,
     PlusJakartaSans_800ExtraBold,
   });
-  const ready = fontsLoaded || Boolean(fontError);
+  // Never hold the splash for long: if the fonts are slow (dev server, cold
+  // start), start with the system font and let them swap in when they arrive.
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setTimedOut(true), 3000);
+    return () => clearTimeout(t);
+  }, []);
+  const ready = fontsLoaded || Boolean(fontError) || timedOut;
   useEffect(() => {
     if (ready) SplashScreen.hide();
   }, [ready]);

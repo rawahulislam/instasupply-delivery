@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, Clock3, Home, Loader, Store, Truck, User, XCircle } from 'lucide-react-native';
+import { ChevronLeft, Clock3, Home, Loader, Store, User, XCircle } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DriverMarker } from '@/components/DriverMarker';
 import { MapPin } from '@/components/MapPin';
 import { Banner, Button, Divider, IconBadge, Pill, Row, Txt } from '@/components/ui';
 import { callFunction, errorMessage } from '@/lib/api';
@@ -149,7 +150,9 @@ export default function OrderTracking() {
   const headline =
     eta != null
       ? `Arriving in ${eta} min`
-      : order.status === 'pending_payment'
+      : delivery?.status === 'assigned' && location
+        ? 'Driver is heading to the hub'
+        : order.status === 'pending_payment'
         ? 'Confirming payment'
         : view.label;
 
@@ -157,7 +160,7 @@ export default function OrderTracking() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {/* Light map under the status bar: dark icons. */}
       <StatusBar style="dark" />
-      <Map style={StyleSheet.absoluteFill} mapStyle={MAP_STYLE} logo={false} compass={false} onDidFinishLoadingMap={() => setMapReady(true)}>
+      <Map style={StyleSheet.absoluteFill} mapStyle={MAP_STYLE} logo={false} compass={false} onDidFinishLoadingStyle={() => setMapReady(true)} onDidFinishLoadingMap={() => setMapReady(true)}>
         <Camera ref={camera} initialViewState={{ center: [order.dropoff_lng, order.dropoff_lat], zoom: 13 }} />
         {route.length > 1 ? (
           // The path actually driven: solid, with a dark casing.
@@ -190,7 +193,7 @@ export default function OrderTracking() {
         ) : null}
         {driver ? (
           <Marker id="driver" lngLat={toLngLat(driver)}>
-            <MapPin icon={Truck} large />
+            <DriverMarker heading={location?.heading} />
           </Marker>
         ) : null}
       </Map>

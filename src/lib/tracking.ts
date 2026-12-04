@@ -65,6 +65,12 @@ export async function startTracking(deliveryId: string): Promise<TrackingResult>
   return 'started';
 }
 
+/** True when the background task is running for this delivery. */
+export async function isTracking(deliveryId: string): Promise<boolean> {
+  const running = await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK).catch(() => false);
+  return running && (await smallStore.get(ACTIVE_KEY)) === deliveryId;
+}
+
 export async function stopTracking() {
   await smallStore.remove(ACTIVE_KEY);
   if (await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK)) {

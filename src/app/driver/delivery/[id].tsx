@@ -4,18 +4,21 @@ import { CheckCircle2, ChevronLeft, Clock, Home, Navigation, PackageCheck, Stick
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker, NativeUserLocation } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BatteryCard, useBattery } from '@/components/BatteryCard';
+import { DriverMarker } from '@/components/DriverMarker';
 import { MapPin } from '@/components/MapPin';
 import { Banner, Button, Divider, Pill, Row, Txt } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { deliveryStatusView, money, shortId } from '@/lib/format';
 import { fitPoints, MAP_STYLE, toLngLat } from '@/lib/maps';
+import { useDeviceLocation } from '@/lib/useDeviceLocation';
 import { useRoadRoute } from '@/lib/useRoadRoute';
+import { useSmoothCoordinate } from '@/lib/useSmoothCoordinate';
 import { supabase } from '@/lib/supabase';
-import { startTracking, stopTracking, trackingDeliveryId } from '@/lib/tracking';
+import { isTracking, startTracking, stopTracking, trackingDeliveryId } from '@/lib/tracking';
 import type { Delivery, OrderItem } from '@/lib/types';
 import { useRealtime } from '@/lib/useRealtime';
 import { colors, radius, shadow, space } from '@/theme';
@@ -54,6 +57,29 @@ export default function DeliveryDetail() {
 
   useRealtime(`delivery:${id}`, [{ table: 'deliveries', filter: `id=eq.${id}` }], load);
 
+  // Share the location for the whole delivery, so the customer can watch the
+  // driver head to the hub and then to the door. Also resumes after a restart
+  // or reinstall. An assigned delivery never takes sharing away from another
+  // delivery that is already on the way.
+  useEffect(() => {
+    if (!d || (d.status !== 'assigned' && d.status !== 'picked_up')) return;
+    let cancelled = false;
+    isTracking(d.id).then(async (on) => {
+      if (on || cancelled) return;
+      if (d.status === 'assigned' && (await trackingDeliveryId())) return;
+      const result = await startTracking(d.id);
+      if (cancelled) return;
+      if (result === 'background_denied') {
+        setNotice('Allow location "Always" in Settings so the customer can follow you while the app is in the background.');
+      } else if (result === 'foreground_denied') {
+        setNotice('Location is off, so the customer cannot see you on the map.');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [d?.status, d?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Customer cancelled or delivery finished elsewhere: stop sharing location.
   useEffect(() => {
     if (d && (d.status === 'cancelled' || d.status === 'delivered')) {
@@ -67,6 +93,10 @@ export default function DeliveryDetail() {
   const hub = d ? { latitude: d.pickup_lat, longitude: d.pickup_lng } : null;
   const door = d ? { latitude: d.dropoff_lat, longitude: d.dropoff_lng } : null;
   const road = useRoadRoute(hub, door);
+
+  // This phone, drawn as the scooter. Re-checks permission after pickup asks for it.
+  const me = useDeviceLocation(Boolean(d) && d?.status !== 'delivered' && d?.status !== 'cancelled', d?.status);
+  const meSmooth = useSmoothCoordinate(me ? { latitude: me.latitude, longitude: me.longitude } : null);
 
   useEffect(() => {
     if (!mapReady || !hub || !door) return;
@@ -136,9 +166,8 @@ export default function DeliveryDetail() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {/* Light map under the status bar: dark icons. */}
       <StatusBar style="dark" />
-      <Map style={StyleSheet.absoluteFill} mapStyle={MAP_STYLE} logo={false} compass={false} onDidFinishLoadingMap={() => setMapReady(true)}>
+      <Map style={StyleSheet.absoluteFill} mapStyle={MAP_STYLE} logo={false} compass={false} onDidFinishLoadingStyle={() => setMapReady(true)} onDidFinishLoadingMap={() => setMapReady(true)}>
         <Camera ref={camera} initialViewState={{ center: [d.pickup_lng, d.pickup_lat], zoom: 12 }} />
-        <NativeUserLocation />
         {hub && door ? (
           <GeoJSONSource id="road" data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: (road?.coords ?? [hub, door]).map(toLngLat) } }}>
             <Layer id="road-casing" type="line" paint={{ 'line-color': colors.bg, 'line-width': 7 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
@@ -151,6 +180,11 @@ export default function DeliveryDetail() {
         <Marker id="dropoff" lngLat={[d.dropoff_lng, d.dropoff_lat]}>
           <MapPin icon={Home} />
         </Marker>
+        {meSmooth ? (
+          <Marker id="me" lngLat={toLngLat(meSmooth)}>
+            <DriverMarker heading={me?.heading} />
+          </Marker>
+        ) : null}
       </Map>
 
       <Pressable onPress={() => router.back()} style={[styles.back, { top: insets.top + space(2) }]} hitSlop={10}>
