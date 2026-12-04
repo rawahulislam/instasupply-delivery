@@ -1,10 +1,11 @@
-import { Redirect, Tabs } from 'expo-router';
-import { CircleUser, ReceiptText, Store } from 'lucide-react-native';
+import { Redirect, Stack } from 'expo-router';
 
-import { tabScreenOptions } from '@/components/TabBar';
 import { useAuth } from '@/lib/auth';
 import { CartProvider } from '@/lib/cart';
+import { colors } from '@/theme';
 
+// Tabs live inside a stack, so checkout and order details push over them with a
+// back gesture. (Hidden tabs with href: null bounce back to the first tab.)
 export default function CustomerLayout() {
   const { ready, verified, profile } = useAuth();
   if (!ready) return null;
@@ -12,13 +13,11 @@ export default function CustomerLayout() {
 
   return (
     <CartProvider>
-      <Tabs screenOptions={tabScreenOptions}>
-        <Tabs.Screen name="index" options={{ title: 'Shop', tabBarIcon: ({ color }) => <Store size={22} color={color} /> }} />
-        <Tabs.Screen name="orders" options={{ title: 'Orders', tabBarIcon: ({ color }) => <ReceiptText size={22} color={color} /> }} />
-        <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: ({ color }) => <CircleUser size={22} color={color} /> }} />
-        <Tabs.Screen name="checkout" options={{ href: null, tabBarStyle: { display: 'none' } }} />
-        <Tabs.Screen name="order/[id]" options={{ href: null, tabBarStyle: { display: 'none' } }} />
-      </Tabs>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="checkout" />
+        <Stack.Screen name="order/[id]" />
+      </Stack>
     </CartProvider>
   );
 }
