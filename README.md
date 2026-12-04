@@ -1,8 +1,15 @@
 # InstaSupply Delivery
 
-One React Native app with two roles. Customers order supplies, pay with Stripe (test mode), and watch the driver on a Google map. Drivers get a push for each new delivery, mark it picked up and then delivered, and share their location while the app is in the background. A Swift and Kotlin module reads the battery level and power-saving mode, and warns the driver before a pickup.
+One React Native app with two roles, in InstaSupply's brand. Customers order building supplies to a jobsite, pay with Stripe (test mode), and watch the driver on a free OpenStreetMap map along the real road route. Drivers get a push for each new delivery, mark it picked up and then delivered, and share their location while the app is in the background. A Swift and Kotlin module reads the battery level and power-saving mode, and warns the driver before a pickup.
 
 The plan (tables, who can read and write each one, how money moves, assumptions) is in [PLAN.md](PLAN.md). It was committed before any code.
+
+**Beyond the brief**
+- Search, category filters and **Buy again** (refills the cart from the last delivered order).
+- **Delivery instructions** at checkout (gate code, where to drop), shown to the driver. Validated and capped at 280 characters on the server.
+- **Road routes** (OSRM on OpenStreetMap) with drive time, and the **driven route** is kept after delivery for the customer and driver to review.
+- InstaSupply logo, colours and Plus Jakarta Sans; app icon, splash screen and a short animated intro; the notification icon is the InstaSupply mark.
+- `npm run test:attack`: a black-box attack test against the live backend (see Security).
 
 ## Stack
 
@@ -38,6 +45,7 @@ scripts/seed-users.mjs           creates the 2 test customers and 2 test drivers
 npm test            # Vitest: payment rules (pricing, webhook decisions, cancel/refund) + battery rule
 npm run test:db     # every migration on a throwaway local Postgres, then the security tests
 npm run test:e2e    # end-to-end against a deployed project (Stripe test mode), see below
+npm run test:attack # tries to break into the deployed project with the public key + test logins
 npm run typecheck
 npm run lint
 ```
@@ -168,7 +176,7 @@ Stripe test card: `4242 4242 4242 4242`, any future expiry date, any CVC. For a 
    - sends a push to that driver.
 4. **Driver.** Tap the notification. This works with the app open, in the background, or closed. It opens that delivery.
 5. Tap **Confirm pickup**. If the battery is under 20% and not charging, or power saving is on, the app warns you first. Location sharing starts as a foreground service. You can lock the phone or switch apps.
-6. **Customer.** Open the order. The truck moves on the Google map, with a straight-line ETA.
+6. **Customer.** Open the order. The truck moves along the road route on the map, with an ETA from the route. After delivery the order shows the route the driver actually drove.
 7. **Driver.** Tap **Mark delivered**. Location sharing stops, the location row is deleted, and the order completes.
 
 Some other paths to try:
@@ -207,6 +215,18 @@ The full access table is in PLAN.md.
 
 **Secrets**
 - No secret is in the app or this repository. `.env.example` has placeholders only.
+- The Stripe webhook signing secret was rotated after it appeared in the AI chat that is part of this submission.
+
+**Attack test** (`npm run test:attack`, about 70 checks, run against the live project; every check passes only when the attack fails)
+- Public key only: no table, RPC, private schema, GraphQL type or storage bucket is reachable; Edge Functions answer 401.
+- Forged JWTs (wrong signature, `alg: none`, `role: service_role`, `second_factor: true`) are rejected.
+- Password without the phone code, or the published phone code without the password, gets no data and can't order.
+- Customer against customer and driver against driver: no reading, cancelling, updating or spoofing on someone else's order, delivery, route or profile. No self-promotion to driver.
+- SQL injection in filters, LIKE patterns, RPC arguments and order fields: values are bound parameters and stored as text.
+- Money: client-sent prices, totals, status and owner are ignored; bad quantities, unknown products, empty or huge carts, bad coordinates, malformed or oversized bodies are rejected.
+- Forged Stripe webhooks (no signature, wrong signature) are rejected.
+
+Supabase's security advisor reports no errors. Its warnings are by design: three `SECURITY DEFINER` RPCs that check the caller themselves, and `payment_events` having RLS with no policies (only the service role uses it). Leaked-password protection needs a paid plan.
 
 ## What's not finished
 
@@ -216,3 +236,5 @@ The full access table is in PLAN.md.
 - **Driver assignment** is "fewest active deliveries". It doesn't consider distance. There is no admin screen; drivers are created with the seed script.
 - **The end-to-end test needs a deployed project.** `npm run test:e2e` covers the functions and the webhook, but it runs against a real project in Stripe test mode, not in CI.
 - **No tax or delivery fee.** Prices are in CAD.
+- **Keeping the backend up.** Free Supabase projects pause after 7 days without traffic. `.github/workflows/keep-alive.yml` pings it daily once the repository secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` are set.
+- **Product images.** Products show category icons, not photos.

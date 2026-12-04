@@ -1,43 +1,62 @@
-import { Platform, type TextStyle } from 'react-native';
+import type { TextStyle } from 'react-native';
 
-// Dark, high-contrast palette with one electric accent. No emoji anywhere: icons are Lucide.
+// InstaSupply brand: ink black, warm off-white, one green accent, Plus Jakarta
+// Sans (the typeface on instasupply.ca). No emoji anywhere: icons are Lucide.
 export const colors = {
-  bg: '#0B0B0D',
-  surface: '#141417',
-  raised: '#1C1C21',
-  border: '#27272E',
-  text: '#F4F4F6',
-  muted: '#9B9BA6',
-  faint: '#5F5F6A',
-  accent: '#C8F135',
-  onAccent: '#0B0B0D',
-  success: '#34D399',
-  warning: '#FBBF24',
-  danger: '#F87171',
-  info: '#7DA7FF',
-  overlay: 'rgba(11,11,13,0.72)',
+  bg: '#F3F3F1',
+  surface: '#FFFFFF',
+  raised: '#EEEEEB',
+  border: '#E2E2DE',
+  text: '#0A0A0A',
+  muted: '#62625D',
+  faint: '#9E9E98',
+  accent: '#1E9E5A',
+  accentSoft: '#E3F4EA',
+  onAccent: '#FFFFFF',
+  ink: '#0A0A0A', // black brand panels
+  onInk: '#FFFFFF',
+  inkMuted: '#A3A39C',
+  success: '#1E9E5A',
+  warning: '#C77700',
+  danger: '#D92D20',
+  info: '#2563EB',
+  overlay: 'rgba(10,10,10,0.45)',
 } as const;
 
 export const radius = { sm: 10, md: 14, lg: 20, xl: 28, pill: 999 } as const;
 
 export const space = (n: number) => n * 4;
 
-const family = Platform.select({ ios: 'System', default: undefined });
+// One font file per weight: Android can't synthesise weights for custom fonts.
+export const fonts = {
+  '400': 'PlusJakartaSans_400Regular',
+  '500': 'PlusJakartaSans_500Medium',
+  '600': 'PlusJakartaSans_600SemiBold',
+  '700': 'PlusJakartaSans_700Bold',
+  '800': 'PlusJakartaSans_800ExtraBold',
+} as const;
+type Weight = keyof typeof fonts;
+
+/** fontFamily for a weight ('bold' and 'normal' included). */
+export function font(weight: TextStyle['fontWeight'] = '400'): string {
+  const w = weight === 'bold' ? '700' : weight === 'normal' ? '400' : String(weight);
+  return fonts[(w in fonts ? w : '400') as Weight];
+}
 
 export const type = {
-  display: { fontFamily: family, fontSize: 34, fontWeight: '800', letterSpacing: -1 },
-  title: { fontFamily: family, fontSize: 24, fontWeight: '700', letterSpacing: -0.5 },
-  heading: { fontFamily: family, fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
-  body: { fontFamily: family, fontSize: 15, fontWeight: '400', lineHeight: 21 },
-  label: { fontFamily: family, fontSize: 13, fontWeight: '600' },
-  caption: { fontFamily: family, fontSize: 11, fontWeight: '700', letterSpacing: 1.1, textTransform: 'uppercase' },
-  mono: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 13 },
+  display: { fontFamily: fonts['800'], fontSize: 32, letterSpacing: -1 },
+  title: { fontFamily: fonts['700'], fontSize: 23, letterSpacing: -0.5 },
+  heading: { fontFamily: fonts['700'], fontSize: 16, letterSpacing: -0.2 },
+  body: { fontFamily: fonts['400'], fontSize: 15, lineHeight: 21 },
+  label: { fontFamily: fonts['600'], fontSize: 13 },
+  caption: { fontFamily: fonts['700'], fontSize: 11, letterSpacing: 1.1, textTransform: 'uppercase' },
+  mono: { fontFamily: fonts['500'], fontSize: 13, letterSpacing: 0.4 },
 } satisfies Record<string, TextStyle>;
 
 export const shadow = {
-  shadowColor: '#000',
-  shadowOpacity: 0.35,
-  shadowRadius: 24,
-  shadowOffset: { width: 0, height: 12 },
-  elevation: 12,
+  shadowColor: '#0A0A0A',
+  shadowOpacity: 0.08,
+  shadowRadius: 18,
+  shadowOffset: { width: 0, height: 8 },
+  elevation: 6,
 } as const;

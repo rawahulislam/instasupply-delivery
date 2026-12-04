@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
-import { colors, radius, space, type } from '@/theme';
+import { colors, font, radius, space, type } from '@/theme';
 
 type Variant = keyof typeof type;
 
@@ -34,7 +34,9 @@ export function Txt({
   numberOfLines?: number;
 }) {
   return (
-    <Text numberOfLines={numberOfLines} style={[type[variant], { color }, style]}>
+    <Text
+      numberOfLines={numberOfLines}
+      style={[type[variant], { color }, style, style?.fontWeight ? { fontFamily: font(style.fontWeight), fontWeight: undefined } : null]}>
       {children}
     </Text>
   );
@@ -68,7 +70,7 @@ export function Screen({
   );
 }
 
-type ButtonKind = 'primary' | 'secondary' | 'ghost' | 'danger';
+type ButtonKind = 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger';
 
 export function Button({
   title,
@@ -88,10 +90,11 @@ export function Button({
   style?: ViewStyle;
 }) {
   const palette: Record<ButtonKind, { bg: string; fg: string; border: string }> = {
-    primary: { bg: colors.accent, fg: colors.onAccent, border: colors.accent },
+    primary: { bg: colors.ink, fg: colors.onInk, border: colors.ink },
+    accent: { bg: colors.accent, fg: colors.onAccent, border: colors.accent },
     secondary: { bg: colors.raised, fg: colors.text, border: colors.border },
     ghost: { bg: 'transparent', fg: colors.text, border: 'transparent' },
-    danger: { bg: 'transparent', fg: colors.danger, border: '#4A2326' },
+    danger: { bg: 'transparent', fg: colors.danger, border: colors.danger + '55' },
   };
   const p = palette[kind];
   const off = disabled || loading;
@@ -180,11 +183,13 @@ export const Field = forwardRef<TextInputRef, TextInputProps & { label: string; 
   },
 );
 
-export function Pill({ label, color = colors.muted, icon: Icon }: { label: string; color?: string; icon?: LucideIcon }) {
+export function Pill({ label, color = colors.muted, icon: Icon, style }: { label: string; color?: string; icon?: LucideIcon; style?: ViewStyle }) {
   return (
-    <View style={[styles.pill, { borderColor: color + '55', backgroundColor: color + '18' }]}>
+    <View style={[styles.pill, { borderColor: color + '40', backgroundColor: color + '14' }, style]}>
       {Icon ? <Icon size={12} color={color} strokeWidth={2.5} /> : <View style={[styles.dot, { backgroundColor: color }]} />}
-      <Text style={[type.label, { color, fontSize: 12 }]}>{label}</Text>
+      <Text numberOfLines={1} style={[type.label, { color, fontSize: 12, flexShrink: 1 }]}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -193,7 +198,7 @@ export function Stepper({ value, onChange, max = 20 }: { value: number; onChange
   if (value === 0) {
     return (
       <Pressable accessibilityLabel="Add to cart" onPress={() => onChange(1)} style={styles.addButton} hitSlop={8}>
-        <Plus size={18} color={colors.onAccent} strokeWidth={2.75} />
+        <Plus size={18} color={colors.onInk} strokeWidth={2.75} />
       </Pressable>
     );
   }
@@ -296,6 +301,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.pill,
@@ -306,7 +312,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 12,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.ink,
     alignItems: 'center',
     justifyContent: 'center',
   },

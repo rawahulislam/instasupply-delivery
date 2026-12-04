@@ -14,6 +14,7 @@ All tables have RLS on. Every policy also requires a `second_factor` claim in th
 | `order_items` | `order_id`, `product_id`, `quantity`, `unit_price_cents` (price snapshot) | Same as its order | Edge Functions only |
 | `deliveries` | `order_id` (unique), `driver_id`, `status` (assigned, picked_up, delivered, cancelled), timestamps | Assigned driver; the order's customer | Driver via RPC `advance_delivery()`, which enforces assigned → picked_up → delivered and checks `driver_id = auth.uid()`; functions for create/cancel |
 | `delivery_locations` | Latest driver position per active delivery (`delivery_id` PK, lat, lng, heading, `updated_at`) | The order's customer and the driver | Driver via RPC `report_location()`, only while the delivery is assigned or picked_up |
+| `delivery_route_points` | Fixes from the picked-up leg (lat, lng, recorded_at), kept after delivery to draw the driven route. Added during the build | The order's customer and the driver, also after delivery | `report_location()` only, max 5000 per delivery |
 | `payment_events` | Stripe event id (PK), type, received_at | Nobody | Webhook function only (idempotency log) |
 
 Realtime: customers subscribe to their `orders`/`deliveries`/`delivery_locations` rows; drivers to their `deliveries`. Realtime respects RLS, so nobody receives another user's rows.

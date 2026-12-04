@@ -1,15 +1,30 @@
 import '@/lib/tracking'; // registers the background location task at startup
 import '@/lib/push'; // sets the foreground notification handler
 
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+  useFonts,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { StripeProvider } from '@stripe/stripe-react-native';
 import * as Notifications from 'expo-notifications';
 import { router, Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { BrandIntro } from '@/components/BrandIntro';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { colors } from '@/theme';
+
+// Keep the native splash (the mark on black) up until the brand font is ready,
+// then hand over to BrandIntro, which animates from the same picture.
+SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.setOptions({ fade: true, duration: 200 });
 
 // Opens the delivery when a driver taps a push: works when the app was open,
 // in the background, or fully closed (last response is read on cold start).
@@ -35,6 +50,19 @@ function NotificationRouter() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+  });
+  const ready = fontsLoaded || Boolean(fontError);
+  useEffect(() => {
+    if (ready) SplashScreen.hide();
+  }, [ready]);
+  if (!ready) return null;
+
   return (
     <SafeAreaProvider>
       <StripeProvider
@@ -42,7 +70,7 @@ export default function RootLayout() {
         urlScheme="instasupply"
         merchantIdentifier="merchant.ca.instasupply.delivery">
         <AuthProvider>
-          <StatusBar style="light" />
+          <StatusBar style="dark" />
           <NotificationRouter />
           <Stack
             screenOptions={{
@@ -51,6 +79,7 @@ export default function RootLayout() {
               animation: 'fade',
             }}
           />
+          <BrandIntro />
         </AuthProvider>
       </StripeProvider>
     </SafeAreaProvider>

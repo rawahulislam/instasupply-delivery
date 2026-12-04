@@ -12,10 +12,18 @@ function Line({ icon, label, value }: { icon: typeof Mail; label: string; value:
   return (
     <Row style={{ gap: space(3), paddingVertical: space(3) }}>
       <Icon size={18} color={colors.muted} />
-      <Txt color={colors.muted} style={{ width: 90 }}>
+      <Txt color={colors.muted} style={{ width: 76 }}>
         {label}
       </Txt>
-      <View style={{ flex: 1, alignItems: 'flex-end' }}>{typeof value === 'string' ? <Txt>{value}</Txt> : value}</View>
+      <View style={{ flex: 1, alignItems: 'flex-end' }}>
+        {typeof value === 'string' ? (
+          <Txt numberOfLines={1} style={{ textAlign: 'right' }}>
+            {value}
+          </Txt>
+        ) : (
+          value
+        )}
+      </View>
     </Row>
   );
 }
@@ -39,7 +47,7 @@ export function AccountScreen({ onSignOut }: { onSignOut?: () => Promise<void> }
           <Divider />
           <Line icon={Smartphone} label="Phone" value={user?.phone ? maskPhone(user.phone) : 'Not set'} />
           <Divider />
-          <Line icon={ShieldCheck} label="Sign-in" value={<Pill label="Password + phone code" color={colors.success} />} />
+          <Line icon={ShieldCheck} label="Sign-in" value={<Pill label="Password + phone code" icon={ShieldCheck} color={colors.success} style={{ alignSelf: 'flex-end' }} />} />
         </Card>
         <Button
           title="Sign out"

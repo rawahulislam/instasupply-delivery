@@ -2,7 +2,7 @@ import { useStripe } from '@stripe/stripe-react-native';
 import * as Crypto from 'expo-crypto';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { ChevronLeft, CreditCard, Crosshair, Home, Lock, MapPin } from 'lucide-react-native';
+import { ChevronLeft, CreditCard, Crosshair, Home, Lock, MapPin, Plus, StickyNote } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Camera, type CameraRef, Map } from '@maplibre/maplibre-react-native';
@@ -18,6 +18,7 @@ import type { Product } from '@/lib/types';
 import { colors, radius, space } from '@/theme';
 
 const TORONTO = { latitude: 43.6532, longitude: -79.3832 };
+const QUICK_NOTES = ['Call on arrival', 'Leave at site trailer', 'Use the side gate', 'Forklift on site'];
 
 type CreateOrderResponse = { orderId: string; clientSecret: string; totalCents: number; currency: string };
 
@@ -26,6 +27,7 @@ export default function Checkout() {
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
   const [products, setProducts] = useState<Product[]>([]);
   const [address, setAddress] = useState('');
+  const [notes, setNotes] = useState('');
   const [pin, setPin] = useState(TORONTO);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +69,7 @@ export default function Checkout() {
         idempotencyKey: checkoutKey.current,
         items: Object.entries(cart.quantities).map(([productId, quantity]) => ({ productId, quantity })),
         dropoff: { address, lat: pin.latitude, lng: pin.longitude },
+        notes: notes.trim() || undefined,
       });
 
       const init = await initPaymentSheet({
@@ -157,6 +160,32 @@ export default function Checkout() {
           hint="Move the map until the pin is on the exact door."
         />
 
+        <View style={{ gap: space(2) }}>
+          <Field
+            label="Instructions for the driver"
+            icon={StickyNote}
+            value={notes}
+            onChangeText={setNotes}
+            maxLength={280}
+            multiline
+            style={{ paddingVertical: space(3), textAlignVertical: 'top' }}
+            placeholder="Gate code, where to drop, who to call"
+          />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+            {QUICK_NOTES.map((q) => (
+              <Pressable
+                key={q}
+                onPress={() => setNotes((n) => (n.includes(q) ? n : `${n.trim()}${n.trim() ? '. ' : ''}${q}`).slice(0, 280))}
+                style={styles.quick}>
+                <Plus size={12} color={colors.muted} strokeWidth={2.5} />
+                <Txt variant="label" color={colors.muted}>
+                  {q}
+                </Txt>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
         <Card style={{ gap: space(3) }}>
           <Txt variant="caption" color={colors.muted}>
             Order summary
@@ -195,6 +224,17 @@ export default function Checkout() {
 }
 
 const styles = StyleSheet.create({
+  quick: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: space(3),
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
   back: {
     width: 40,
     height: 40,

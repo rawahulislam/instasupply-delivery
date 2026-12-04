@@ -104,7 +104,7 @@ reset role;
 set role authenticated;
 select tests.login(:c1, true);
 do $$ begin
-  assert (select count(*) from public.products) = 8, 'verified customer sees the catalogue';
+  assert (select count(*) from public.products) = 13, 'verified customer sees the catalogue';
   assert (select count(*) from public.orders) = 3, 'customer sees only their own 3 orders';
   assert not exists (select 1 from public.orders where customer_id <> 'c0000000-0000-0000-0000-000000000001'), 'no other customer orders';
   assert (select count(*) from public.deliveries) = 1, 'customer sees their own delivery';

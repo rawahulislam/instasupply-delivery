@@ -1,5 +1,5 @@
 // POST /create-order
-// Body: { items: [{ productId, quantity }], dropoff: { address, lat, lng }, idempotencyKey }
+// Body: { items: [{ productId, quantity }], dropoff: { address, lat, lng }, notes?, idempotencyKey }
 // Returns: { orderId, clientSecret, totalCents, currency }
 //
 // Prices come from the database only. The order starts as pending_payment and
@@ -19,6 +19,7 @@ serve(async (req) => {
     throw new HttpError(400, "bad_request", "Missing checkout key.");
   }
   const dropoff = parseDropoff(body.dropoff);
+  const notes = parseNotes(body.notes);
 
   // Same checkout key: hand back the same order and PaymentIntent (double tap, retry).
   const { data: existing } = await admin
@@ -68,6 +69,7 @@ serve(async (req) => {
       dropoff_address: dropoff.address,
       dropoff_lat: dropoff.lat,
       dropoff_lng: dropoff.lng,
+      delivery_notes: notes,
     })
     .select("id")
     .single();
@@ -124,6 +126,16 @@ serve(async (req) => {
     throw new HttpError(502, "payment_unavailable", "Payments are unavailable right now. You were not charged.");
   }
 });
+
+// Optional free text for the driver. Control characters are dropped; capped at 280.
+function parseNotes(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value !== "string") throw new HttpError(400, "bad_request", "Delivery notes must be text.");
+  // deno-lint-ignore no-control-regex
+  const clean = value.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim();
+  if (clean.length > 280) throw new HttpError(400, "bad_request", "Delivery notes are limited to 280 characters.");
+  return clean;
+}
 
 function parseDropoff(value: unknown): { address: string; lat: number; lng: number } {
   const d = value as { address?: unknown; lat?: unknown; lng?: unknown } | null;

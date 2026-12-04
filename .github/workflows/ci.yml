@@ -1,0 +1,28 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npx tsc --noEmit
+      - run: npx expo lint
+      - run: npm test # payment logic unit tests
+
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y postgresql
+      - name: RLS and workflow security tests (throwaway local Postgres)
+        run: |
+          export PATH="$(ls -d /usr/lib/postgresql/*/bin | tail -1):$PATH"
+          ./scripts/test-db.sh

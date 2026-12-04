@@ -1,6 +1,6 @@
 import { shouldWarnBeforeDelivery } from 'battery-status';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CheckCircle2, ChevronLeft, Home, Navigation, PackageCheck, Store } from 'lucide-react-native';
+import { CheckCircle2, ChevronLeft, Clock, Home, Navigation, PackageCheck, StickyNote, Store } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -21,7 +21,7 @@ import { useRealtime } from '@/lib/useRealtime';
 import { colors, radius, shadow, space } from '@/theme';
 
 type Detail = Delivery & {
-  orders: { id: string; customer_name: string; total_cents: number; currency: string; order_items: OrderItem[] } | null;
+  orders: { id: string; customer_name: string; total_cents: number; currency: string; delivery_notes: string; order_items: OrderItem[] } | null;
 };
 
 export default function DeliveryDetail() {
@@ -41,7 +41,7 @@ export default function DeliveryDetail() {
   const load = useCallback(async () => {
     const { data } = await supabase
       .from('deliveries')
-      .select('*, orders(id, customer_name, total_cents, currency, order_items(id, product_name, quantity, unit_price_cents))')
+      .select('*, orders(id, customer_name, total_cents, currency, delivery_notes, order_items(id, product_name, quantity, unit_price_cents))')
       .eq('id', id)
       .maybeSingle();
     setD((data as unknown as Detail) ?? null);
@@ -168,6 +168,14 @@ export default function DeliveryDetail() {
           </Row>
 
           <Txt variant="title">{d.orders?.customer_name || 'Customer'}</Txt>
+          {road ? (
+            <Row style={{ gap: space(2), marginTop: -space(2) }}>
+              <Clock size={14} color={colors.muted} />
+              <Txt variant="label" color={colors.muted}>
+                Hub to door {(road.distanceM / 1000).toFixed(1)} km, about {Math.max(1, Math.round(road.durationS / 60))} min
+              </Txt>
+            </Row>
+          ) : null}
 
           <View style={{ gap: space(3) }}>
             <Row style={{ gap: space(3) }}>
@@ -185,6 +193,17 @@ export default function DeliveryDetail() {
             </Row>
           </View>
 
+          {d.orders?.delivery_notes ? (
+            <View style={styles.notes}>
+              <StickyNote size={18} color={colors.warning} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Txt variant="caption" color={colors.warning}>
+                  Instructions
+                </Txt>
+                <Txt>{d.orders.delivery_notes}</Txt>
+              </View>
+            </View>
+          ) : null}
           {d.status === 'cancelled' ? (
             <Banner tone="danger" title="Order cancelled" body="The customer cancelled and was refunded. Do not deliver it." />
           ) : null}
@@ -223,6 +242,15 @@ export default function DeliveryDetail() {
 }
 
 const styles = StyleSheet.create({
+  notes: {
+    flexDirection: 'row',
+    gap: space(3),
+    padding: space(4),
+    borderRadius: radius.md,
+    backgroundColor: colors.warning + '12',
+    borderWidth: 1,
+    borderColor: colors.warning + '40',
+  },
   back: {
     position: 'absolute',
     left: space(4),

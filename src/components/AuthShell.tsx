@@ -1,9 +1,9 @@
-import { Truck } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
+import { Logo } from '@/components/Logo';
 import { Screen, Txt } from '@/components/ui';
-import { colors, radius, space } from '@/theme';
+import { colors, space } from '@/theme';
 
 export function AuthShell({ title, subtitle, children, step }: {
   title: string;
@@ -16,18 +16,7 @@ export function AuthShell({ title, subtitle, children, step }: {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ paddingTop: space(12), gap: space(8) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
-            <View
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: radius.md,
-                backgroundColor: colors.accent,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Truck size={22} color={colors.onAccent} strokeWidth={2.5} />
-            </View>
-            <Txt variant="heading">InstaSupply</Txt>
+            <Logo size={30} color={colors.text} />
             {step ? (
               <Txt variant="caption" color={colors.faint} style={{ marginLeft: 'auto' }}>
                 {step}

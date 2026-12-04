@@ -1,8 +1,8 @@
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 
 export const tabScreenOptions = {
   headerShown: false,
-  tabBarActiveTintColor: colors.accent,
+  tabBarActiveTintColor: colors.text,
   tabBarInactiveTintColor: colors.faint,
   tabBarStyle: {
     backgroundColor: colors.surface,
@@ -10,6 +10,6 @@ export const tabScreenOptions = {
     height: 84,
     paddingTop: 8,
   },
-  tabBarLabelStyle: { fontSize: 11, fontWeight: '600' as const },
+  tabBarLabelStyle: { fontSize: 11, fontFamily: fonts['600'] },
   sceneStyle: { backgroundColor: colors.bg },
 };

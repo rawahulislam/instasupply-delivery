@@ -61,6 +61,7 @@ export interface Order {
   dropoff_address: string;
   dropoff_lat: number;
   dropoff_lng: number;
+  delivery_notes?: string;
   last_error: string | null;
   created_at: string;
   paid_at: string | null;

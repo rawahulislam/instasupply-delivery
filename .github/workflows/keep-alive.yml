@@ -1,0 +1,15 @@
+# Supabase pauses free projects after 7 days without traffic. The build test
+# asks for the backend to stay up for 14 days, so ping the auth health
+# endpoint once a day. Set repository secrets SUPABASE_URL and SUPABASE_ANON_KEY
+# (the public key that ships in the app).
+name: Keep backend awake
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl --fail --silent --show-error -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" "${{ secrets.SUPABASE_URL }}/auth/v1/health"

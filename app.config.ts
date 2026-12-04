@@ -11,8 +11,8 @@ const config: ExpoConfig = {
   version: '1.0.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
-  userInterfaceStyle: 'dark',
-  backgroundColor: '#0B0B0D',
+  userInterfaceStyle: 'light',
+  backgroundColor: '#F3F3F1',
   ios: {
     bundleIdentifier: 'ca.instasupply.delivery',
     supportsTablet: false,
@@ -25,7 +25,7 @@ const config: ExpoConfig = {
     package: 'ca.instasupply.delivery',
     ...(fs.existsSync(googleServicesFile) ? { googleServicesFile } : {}),
     adaptiveIcon: {
-      backgroundColor: '#0B0B0D',
+      backgroundColor: '#0A0A0A',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
@@ -48,7 +48,12 @@ const config: ExpoConfig = {
         isAndroidForegroundServiceEnabled: true,
       },
     ],
-    ['expo-notifications', { color: '#C8F135' }],
+    // Small white mark in the status bar, tinted InstaSupply green.
+    ['expo-notifications', { color: '#1E9E5A', icon: './assets/notification-icon.png' }],
+    [
+      'expo-splash-screen',
+      { backgroundColor: '#0A0A0A', image: './assets/splash-icon.png', imageWidth: 168, resizeMode: 'contain' },
+    ],
     // Free OpenStreetMap vector maps (OpenFreeMap tiles): no API key or billing.
     '@maplibre/maplibre-react-native',
     ['@stripe/stripe-react-native', { merchantIdentifier: 'merchant.ca.instasupply.delivery', enableGooglePay: false }],
