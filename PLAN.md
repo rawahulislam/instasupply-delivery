@@ -4,7 +4,7 @@ One Expo (React Native, TypeScript) app with two roles, Customer and Driver. Bac
 
 ## 1. Database tables and who can read or write them
 
-All tables have RLS on. Every policy also requires `auth.jwt()->>'aal' = 'aal2'`, so a stolen password alone (no phone code) reads nothing. Clients never write money or status columns directly: those go through Edge Functions (service role) or `security definer` RPCs that check the caller.
+All tables have RLS on. Every policy also requires a `second_factor` claim in the JWT, so a stolen password alone (no phone code) reads nothing. Clients never write money or status columns directly: those go through Edge Functions (service role) or `security definer` RPCs that check the caller.
 
 | Table | Purpose | Read | Write |
 |---|---|---|---|
@@ -46,7 +46,7 @@ Roles: customers sign themselves up. Drivers are created by a seed/admin script 
 
 ## 3. Other pieces
 
-- Sign in: email and password, then phone OTP as a second factor using Supabase MFA (phone factor). First login enrols the phone, every later login is challenged. Session is stored in SecureStore.
+- Sign in: email and password, then phone OTP. (Change after planning: Supabase phone MFA is a paid add-on, so it is built from free features.) The password session opens a 10-minute challenge, then the user signs in with a phone OTP; a custom access token hook sets `second_factor = true` only for an OTP session that consumed an open challenge. Password alone or phone code alone gets no data. Session is stored in SecureStore.
 - Assignment: available driver with the fewest active deliveries, oldest `updated_at` first.
 - Push: Expo Notifications (FCM on Android). Sent from the webhook through the Expo Push API with `data.deliveryId`. Tapping opens `/driver/delivery/[id]`, including from a killed app (last notification response is read on start).
 - Tracking: driver app runs `expo-location` background updates with `expo-task-manager` (Android foreground service, iOS background location mode), throttled to 10 m or 5 s. The customer's map subscribes to `delivery_locations`. Maps are Google Maps on both platforms (`react-native-maps` with the Google provider), with API keys restricted to the app's bundle id and package name.
