@@ -157,8 +157,13 @@
 
     // Store analytical data in S3 for running ETL jobs over Iceberg Catalog
     // This feature is only available on the hosted platform.
-    // Stripe cannot send a Supabase JWT; the webhook verifies Stripe's signature instead.
+  // Every function verifies its own caller: the user functions with
+  // auth.getClaims() (works with the new asymmetric JWT signing keys, which the
+  // gateway's legacy verify_jwt check rejects), the webhook with Stripe's signature.
   "functions": {
+    "create-order": { "verify_jwt": false },
+    "cancel-order": { "verify_jwt": false },
+    "driver-availability": { "verify_jwt": false },
     "stripe-webhook": { "verify_jwt": false }
   },
 
@@ -310,7 +315,7 @@
       // To block new signups only, set enable_signup = false under [auth] instead.
       "enabled": true,
       // If enabled, users need to confirm their phone number before signing in.
-      "enable_confirmations": false,
+      "enable_confirmations": true,
       // Template for sending OTP to users
       "template": "Your code is {{ .Code }}",
       // Controls the minimum amount of time that must pass before sending another sms otp.

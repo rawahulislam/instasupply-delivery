@@ -1,0 +1,214 @@
+# InstaSupply Delivery
+
+One React Native app with two roles. Customers order supplies, pay with Stripe (test mode), and watch the driver on a Google map. Drivers get a push for each new delivery, mark it picked up and then delivered, and share their location while the app is in the background. A Swift and Kotlin module reads the battery level and power-saving mode, and warns the driver before a pickup.
+
+The plan (tables, who can read and write each one, how money moves, assumptions) is in [PLAN.md](PLAN.md). It was committed before any code.
+
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| App | Expo SDK 58 (React Native 0.88, React 19), Expo Router, development build (not Expo Go) |
+| Backend | Supabase: Postgres with RLS, Auth, Realtime, Edge Functions (Deno), pg_cron |
+| Payments | Stripe PaymentIntents and PaymentSheet, test mode. The webhook is the only thing that marks an order paid. |
+| Maps | Google Maps on both platforms (`react-native-maps` with `PROVIDER_GOOGLE`), dark map style |
+| Push | Expo push service, delivered through FCM (Android) and APNs (iOS) |
+| Native | `modules/battery-status`: Expo Modules API, Swift (`UIDevice`, `ProcessInfo`) and Kotlin (`BatteryManager`, `PowerManager`) |
+| UI | Custom dark theme and Lucide icons. No emojis. |
+
+## Repository layout
+
+```
+PLAN.md                          the plan
+src/app/(auth)/                  sign in, sign up, phone link, phone code
+src/app/customer/                shop, checkout, orders, live order tracking
+src/app/driver/                  deliveries, delivery detail, account
+src/lib/                         Supabase client, auth flow, push, background tracking
+modules/battery-status/          our own Swift + Kotlin module (and its rule + tests)
+supabase/migrations/             schema, RLS, second-factor hook, delivery workflow, cron
+supabase/functions/              create-order, stripe-webhook, cancel-order, driver-availability
+supabase/functions/_shared/      payment rules (pure, unit tested), Stripe/Supabase clients, push
+supabase/tests/security_test.sql database security and state-machine tests
+scripts/seed-users.mjs           creates the 2 test customers and 2 test drivers
+```
+
+## Tests
+
+```bash
+npm test            # Vitest: payment rules (pricing, webhook decisions, cancel/refund) + battery rule
+npm run test:db     # every migration on a throwaway local Postgres, then the security tests
+npm run typecheck
+npm run lint
+```
+
+`npm run test:db` needs `postgres` and `psql` on your PATH (`brew install postgresql@16`). No Docker is needed. It loads a small stand-in for Supabase's `auth` schema and roles (`supabase/tests/supabase_stub.sql`). It then switches between the `anon`, `authenticated`, `service_role` and `supabase_auth_admin` roles and checks the following:
+
+- Signed-out users can't read anything.
+- A session with only the password, or only a phone code, sees no rows.
+- Customers see only their own orders.
+- Drivers see only deliveries assigned to them.
+- Nobody can write to orders or deliveries directly, or change their own role.
+- A duplicate webhook does nothing.
+- A cancelled order is never confirmed.
+- A refund can't start after pickup.
+- Late location fixes are ignored.
+- The customer sees the driver's location only during an active delivery.
+
+## Setup
+
+You need Node 20+, a Mac with Xcode (for iOS) and Android Studio (for Android), plus free accounts with Supabase, Stripe, Google Cloud, Firebase and Expo.
+
+```bash
+npm install
+cp .env.example .env            # fill in as you go
+```
+
+### 1. Supabase
+
+```bash
+npx supabase login
+npx supabase link --project-ref <your-project-ref>
+npx supabase db push --include-seed       # migrations + product catalogue
+```
+
+Then make these changes in the dashboard. `supabase/config.jsonc` holds the same settings for a local stack.
+
+1. **Authentication > Sign In / Providers > Phone**:
+   - Enable it and turn on phone confirmations.
+   - Pick Twilio and enter any placeholder values. Test numbers never send an SMS.
+   - Add these test numbers: `14165550101=101101, 14165550102=102102, 14165550201=201201, 14165550202=202202`.
+2. **Authentication > Sign In / Providers > Email**: set a minimum password length of 10, requiring letters and digits.
+3. **Authentication > Hooks > Customize Access Token (JWT) Claims**: choose Postgres, then `public.custom_access_token_hook`. Without this hook nobody gets the `second_factor` claim, so every screen stays empty.
+4. **Project Settings > API**: copy the URL and the anon or publishable key into `.env`, and the service role key into `SUPABASE_SERVICE_ROLE_KEY`. The service role key is used only by the seed script.
+
+Create the four test users:
+
+```bash
+npm run seed:users
+```
+
+### 2. Stripe (test mode)
+
+1. Put your publishable key (`pk_test_...`) into `.env`.
+2. Create `supabase/.env`, which git ignores. Put `STRIPE_SECRET_KEY=sk_test_...` in it.
+3. Add a webhook endpoint at `https://<project-ref>.supabase.co/functions/v1/stripe-webhook`. Subscribe it to these events:
+   - `payment_intent.succeeded`
+   - `payment_intent.payment_failed`
+   - `payment_intent.canceled`
+   - `charge.refunded`
+4. Copy the endpoint's signing secret into `supabase/.env` as `STRIPE_WEBHOOK_SECRET`.
+
+Deploy the functions:
+
+```bash
+npx supabase secrets set --env-file supabase/.env
+npx supabase functions deploy
+```
+
+Every function checks its own caller. The user functions use `auth.getClaims()` and also require the `second_factor` claim and the right role from the database. The webhook checks Stripe's signature. That's why `verify_jwt` is off in `config.jsonc`, which also keeps the functions working with the new asymmetric JWT signing keys.
+
+### 3. Google Maps
+
+1. In Google Cloud, enable **Maps SDK for Android** and **Maps SDK for iOS**.
+2. Create two keys:
+   - Android: restrict it to package `ca.instasupply.delivery` and your signing SHA-1.
+   - iOS: restrict it to bundle ID `ca.instasupply.delivery`.
+3. Put them in `GOOGLE_MAPS_ANDROID_API_KEY` and `GOOGLE_MAPS_IOS_API_KEY`.
+
+### 4. Push notifications
+
+1. Run `npx eas login`, then `npx eas init`. Put the project ID in `EAS_PROJECT_ID`.
+2. Android:
+   - Create a Firebase project and add an Android app with package `ca.instasupply.delivery`.
+   - Download `google-services.json` to the repository root. Git ignores it.
+   - In Firebase, create a service account key for FCM V1 and upload it with `npx eas credentials` (Android > Google Service Account > FCM V1).
+3. iOS: `npx eas credentials` creates the APNs key. This needs an Apple Developer Program membership.
+
+### 5. Run and build
+
+Native code (maps, Stripe, background location, our battery module) means you need a development build:
+
+```bash
+npx expo run:android        # or: npx expo run:ios     (local builds)
+npx expo start              # then open the dev build
+```
+
+To build the Android APK on EAS, first add the `.env` values (and `google-services.json`, as a file variable named `GOOGLE_SERVICES_JSON`) to the EAS `preview` environment. Use `npx eas env:create` or the expo.dev dashboard. Then run:
+
+```bash
+npx eas build -p android --profile preview
+```
+
+## Test logins
+
+All four accounts share one password, which is sent with the submission. It is not in this repository. Sign in with email and password, then enter the phone code.
+
+| Role | Email | Phone | Code |
+| --- | --- | --- | --- |
+| Customer | customer1@instasupply.test | +1 416 555 0101 | 101101 |
+| Customer | customer2@instasupply.test | +1 416 555 0102 | 102102 |
+| Driver | driver1@instasupply.test | +1 416 555 0201 | 201201 |
+| Driver | driver2@instasupply.test | +1 416 555 0202 | 202202 |
+
+New customers can sign up in the app. Their phone code needs a real SMS provider, or one of the test numbers above. Drivers can't sign up: only the seed script, using the service role, can make an account a driver.
+
+Stripe test card: `4242 4242 4242 4242`, any future expiry date, any CVC. For a 3-D Secure challenge use `4000 0027 6000 3184`. For a declined card use `4000 0000 0000 0002`.
+
+## How to trigger a test delivery
+
+1. **Driver phone.** Sign in as `driver1`. Allow notifications and location, choosing "Allow all the time" on Android or "Always" on iOS. Turn **You are online** on.
+2. **Customer phone or simulator.** Sign in as `customer1`, add a few products and tap **Checkout**. Drag the pin or tap **Use my location**, then pay with `4242 4242 4242 4242`.
+3. The order shows **Confirming payment** until Stripe calls the webhook. The webhook then:
+   - marks the order paid;
+   - creates the delivery and assigns the online driver with the fewest active deliveries;
+   - sends a push to that driver.
+4. **Driver.** Tap the notification. This works with the app open, in the background, or closed. It opens that delivery.
+5. Tap **Confirm pickup**. If the battery is under 20% and not charging, or power saving is on, the app warns you first. Location sharing starts as a foreground service. You can lock the phone or switch apps.
+6. **Customer.** Open the order. The truck moves on the Google map, with a straight-line ETA.
+7. **Driver.** Tap **Mark delivered**. Location sharing stops, the location row is deleted, and the order completes.
+
+Some other paths to try:
+
+- Cancel before pickup: you get a full refund, and the driver's screen shows the delivery as cancelled.
+- Cancel before payment: the PaymentIntent is cancelled.
+- Pay while no driver is online: the delivery waits, and the first driver to go online gets it and a push.
+
+To move the driver without driving, use simulated locations. On Android: Emulator > Extended controls > Location > Routes. On iOS: Simulator > Features > Location > City Run.
+
+## Security in short
+
+The full access table is in PLAN.md.
+
+**Who can read what**
+- The app can only **read**, and RLS limits each user to their own rows.
+- Every policy also requires the `second_factor` claim. The access-token hook sets it only when a phone-code sign-in follows a password sign-in within 10 minutes.
+
+**Who can write**
+- Writes go through Edge Functions using the service role, or through two driver RPCs: `advance_delivery` and `report_location`.
+- These RPCs check the caller and only allow legal status changes.
+- The only column a user can change directly is their own name and push token on their profile.
+
+**Payments**
+- Prices are computed on the server from the database.
+- The amount and currency in the webhook are checked against the order. A mismatch puts the order into review.
+- Each Stripe event is processed once, using the event ID.
+- Every Stripe call that creates something carries an idempotency key.
+- Unpaid orders expire after 30 minutes. If one is charged later, it is refunded automatically.
+
+**Abuse limits**
+- Orders: 10 per 10 minutes per customer.
+- Phone challenges: 5 per 15 minutes.
+- Request bodies: 16 KB.
+- Order size: 20 lines × 20 units, and $10,000.
+
+**Secrets**
+- No secret is in the app or this repository. `.env.example` has placeholders only.
+
+## What's not finished
+
+- **iOS push when the app is closed.** This needs an APNs key, which needs a paid Apple Developer account. Without one, iOS is best effort; Android is the target for push in all three app states.
+- **Signing out doesn't end access immediately.** Edge Functions check the token's signature and expiry. They don't check whether the session was signed out, so a signed-out access token keeps working until it expires (1 hour by default).
+- **ETA and route line.** The ETA is a straight-line estimate at city speed, and the line on the map is straight. The Google Directions API would fix both but needs a server-side key and billing.
+- **Driver assignment** is "fewest active deliveries". It doesn't consider distance. There is no admin screen; drivers are created with the seed script.
+- **No integration tests for the Edge Functions.** The money rules are tested as pure functions, and the database rules with SQL tests. The functions themselves (Stripe calls, the webhook) have no automated test; they need a deployed project and Stripe test mode.
+- **No tax or delivery fee.** Prices are in CAD.
