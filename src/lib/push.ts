@@ -1,4 +1,3 @@
-import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
@@ -18,18 +17,17 @@ Notifications.setNotificationHandler({
 });
 
 export async function registerForPush(userId: string): Promise<string | null> {
-  if (!Device.isDevice) return null; // simulators cannot receive remote pushes
+  // Android: real devices and Play-services emulators both get FCM tokens.
+  // iOS would need an APNs key (paid Apple Developer account), so it is not registered.
+  if (Platform.OS !== 'android') return null;
 
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(DELIVERY_CHANNEL, {
-      name: 'New deliveries',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 250, 200, 250],
-      lightColor: colors.accent,
-      sound: 'default',
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-    });
-  }
+  await Notifications.setNotificationChannelAsync(DELIVERY_CHANNEL, {
+    name: 'New deliveries',
+    importance: Notifications.AndroidImportance.MAX,
+    vibrationPattern: [0, 250, 200, 250],
+    lightColor: colors.accent,
+    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+  });
 
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== 'granted') {
@@ -37,9 +35,7 @@ export async function registerForPush(userId: string): Promise<string | null> {
   }
   if (status !== 'granted') return null;
 
-  // Android: the raw FCM token; our Edge Functions send through Firebase directly.
-  // iOS would need an APNs key (paid Apple Developer account), so it is not registered.
-  if (Platform.OS !== 'android') return null;
+  // The raw FCM token; our Edge Functions send through Firebase directly.
   const token = (await Notifications.getDevicePushTokenAsync()).data as string;
   await supabase.from('profiles').update({ push_token: token }).eq('id', userId);
   return token;
