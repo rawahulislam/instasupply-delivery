@@ -198,10 +198,12 @@ set role authenticated;
 select tests.login(:c1, true);
 do $$ begin
   assert (select count(*) from public.delivery_locations) = 1, 'customer sees driver location during delivery';
+  assert (select count(*) from public.delivery_route_points) = 2, 'customer sees the route so far';
 end $$;
 select tests.login(:c2, true);
 do $$ begin
   assert (select count(*) from public.delivery_locations) = 0, 'other customers never see the driver';
+  assert (select count(*) from public.delivery_route_points) = 0, 'other customers never see the route';
 end $$;
 select tests.login(:d1, true);
 do $$
@@ -215,6 +217,19 @@ do $$ begin
   assert (select status from public.orders where id = 'a0000000-0000-0000-0000-000000000001') = 'completed', 'order completes on delivery';
   assert (select count(*) from public.delivery_locations) = 0, 'location is deleted after delivery';
 end $$;
+
+-- The route of the delivered order stays visible to its customer, read-only.
+set role authenticated;
+select tests.login(:c1, true);
+do $$ begin
+  assert (select count(*) from public.delivery_route_points) = 2, 'customer still sees the route after delivery';
+end $$;
+select tests.expect_error(format('insert into public.delivery_route_points (delivery_id, lat, lng, recorded_at) values (%L, 1, 1, now())', current_setting('tests.delivery1')), '42501');
+select tests.login(:c2, true);
+do $$ begin
+  assert (select count(*) from public.delivery_route_points) = 0, 'other customers never see a delivered route';
+end $$;
+reset role;
 
 -- 7. Cancel and refund rules (service role, as cancel-order calls them) --------
 set role service_role;

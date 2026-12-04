@@ -137,8 +137,11 @@ To build the APK locally (no EAS account needed):
 
 ```bash
 npx expo prebuild --platform android
-cd android && ./gradlew assembleRelease     # android/app/build/outputs/apk/release/app-release.apk
+cd android && ./gradlew assembleRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease
+# -> android/app/build/outputs/apk/release/app-release.apk
 ```
+
+Release lint is skipped because it tries to resolve Stripe's card push-provisioning add-on, whose Google dependency isn't published. The app doesn't use it, and `app.config.ts` adds the matching R8 rule.
 
 ## Test logins
 
@@ -209,7 +212,7 @@ The full access table is in PLAN.md.
 
 - **iOS push.** This needs an APNs key, which needs a paid Apple Developer account, so the iOS app doesn't register for push. Android is the push target.
 - **Signing out doesn't end access immediately.** Edge Functions check the token's signature and expiry. They don't check whether the session was signed out, so a signed-out access token keeps working until it expires (1 hour by default).
-- **ETA and route line.** The ETA is a straight-line estimate at city speed, and the line on the map is straight. The Google Directions API would fix both but needs a server-side key and billing.
+- **Routing uses public OSRM servers.** Road routes and the ETA come from OSRM on OpenStreetMap roads (routing.openstreetmap.de, then router.project-osrm.org), which are free but meant for light use. They are refetched only when the driver moves about 150 m. Production would run its own OSRM or Valhalla. If routing is unavailable, the map falls back to a straight line and a straight-line ETA.
 - **Driver assignment** is "fewest active deliveries". It doesn't consider distance. There is no admin screen; drivers are created with the seed script.
 - **The end-to-end test needs a deployed project.** `npm run test:e2e` covers the functions and the webhook, but it runs against a real project in Stripe test mode, not in CI.
 - **No tax or delivery fee.** Prices are in CAD.

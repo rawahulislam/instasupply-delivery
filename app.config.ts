@@ -53,7 +53,14 @@ const config: ExpoConfig = {
     '@maplibre/maplibre-react-native',
     ['@stripe/stripe-react-native', { merchantIdentifier: 'merchant.ca.instasupply.delivery', enableGooglePay: false }],
     // Stripe's iOS SDK resolves through Swift Package Manager, which needs dynamic frameworks.
-    ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
+    [
+      'expo-build-properties',
+      {
+        ios: { useFrameworks: 'dynamic' },
+        // Stripe's optional card push-provisioning classes are not shipped; we don't use them.
+        android: { extraProguardRules: '-dontwarn com.stripe.android.pushProvisioning.**' },
+      },
+    ],
   ],
   extra: {
     eas: { projectId: process.env.EAS_PROJECT_ID },

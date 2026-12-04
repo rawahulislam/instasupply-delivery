@@ -130,6 +130,10 @@ try {
   check((await orderStatus(customer1, o1.orderId)()) === 'completed', 'order 1 completed');
   const { data: gone } = await customer1.from('delivery_locations').select('lat').eq('delivery_id', delivery.id);
   check(gone?.length === 0, 'location removed after delivery');
+  const { data: route } = await customer1.from('delivery_route_points').select('lat').eq('delivery_id', delivery.id);
+  check(route?.length === 1 && route[0].lat === 43.651, 'customer still sees the driven route after delivery');
+  const { data: route2 } = await customer2.from('delivery_route_points').select('lat').eq('delivery_id', delivery.id);
+  check(route2?.length === 0, 'another customer cannot see the route');
 
   // Order 2: pay, then cancel before pickup -> refund through the webhook.
   const o2 = await placeOrder(customer1);

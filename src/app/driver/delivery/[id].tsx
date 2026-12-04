@@ -4,7 +4,7 @@ import { CheckCircle2, ChevronLeft, Home, Navigation, PackageCheck, Store } from
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Camera, type CameraRef, Map, Marker, NativeUserLocation } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker, NativeUserLocation } from '@maplibre/maplibre-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BatteryCard, useBattery } from '@/components/BatteryCard';
@@ -12,7 +12,8 @@ import { MapPin } from '@/components/MapPin';
 import { Banner, Button, Divider, Pill, Row, Txt } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { deliveryStatusView, money, shortId } from '@/lib/format';
-import { fitPoints, MAP_STYLE } from '@/lib/maps';
+import { fitPoints, MAP_STYLE, toLngLat } from '@/lib/maps';
+import { useRoadRoute } from '@/lib/useRoadRoute';
 import { supabase } from '@/lib/supabase';
 import { startTracking, stopTracking, trackingDeliveryId } from '@/lib/tracking';
 import type { Delivery, OrderItem } from '@/lib/types';
@@ -62,17 +63,15 @@ export default function DeliveryDetail() {
     }
   }, [d?.status, d?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Road route from the hub to the door (OSRM on OpenStreetMap roads).
+  const hub = d ? { latitude: d.pickup_lat, longitude: d.pickup_lng } : null;
+  const door = d ? { latitude: d.dropoff_lat, longitude: d.dropoff_lng } : null;
+  const road = useRoadRoute(hub, door);
+
   useEffect(() => {
-    if (!d) return;
-    fitPoints(
-      camera.current,
-      [
-        { latitude: d.pickup_lat, longitude: d.pickup_lng },
-        { latitude: d.dropoff_lat, longitude: d.dropoff_lng },
-      ],
-      { top: 120, right: 60, bottom: sheetHeight + 40, left: 60 },
-    );
-  }, [d?.id, mapReady, sheetHeight]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!hub || !door) return;
+    fitPoints(camera.current, [hub, door, ...(road?.coords ?? [])], { top: 120, right: 60, bottom: sheetHeight + 40, left: 60 });
+  }, [d?.id, mapReady, sheetHeight, road?.coords.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function advance(next: 'picked_up' | 'delivered') {
     setBusy(true);
@@ -140,6 +139,12 @@ export default function DeliveryDetail() {
       <Map style={StyleSheet.absoluteFill} mapStyle={MAP_STYLE} logo={false} compass={false} onDidFinishLoadingMap={() => setMapReady(true)}>
         <Camera ref={camera} initialViewState={{ center: [d.pickup_lng, d.pickup_lat], zoom: 12 }} />
         <NativeUserLocation />
+        {hub && door ? (
+          <GeoJSONSource id="road" data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: (road?.coords ?? [hub, door]).map(toLngLat) } }}>
+            <Layer id="road-casing" type="line" paint={{ 'line-color': colors.bg, 'line-width': 7 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
+            <Layer id="road-line" type="line" paint={{ 'line-color': colors.info, 'line-width': 3.5 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
+          </GeoJSONSource>
+        ) : null}
         <Marker id="pickup" lngLat={[d.pickup_lng, d.pickup_lat]}>
           <MapPin icon={Store} tint={colors.info} />
         </Marker>

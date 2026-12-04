@@ -10,10 +10,11 @@ import { MapPin } from '@/components/MapPin';
 import { Banner, Button, Divider, IconBadge, Pill, Row, Txt } from '@/components/ui';
 import { callFunction, errorMessage } from '@/lib/api';
 import { distanceKm, etaMinutes, money, orderStatusView, shortId } from '@/lib/format';
-import { fitPoints, MAP_STYLE, toLngLat } from '@/lib/maps';
+import { type Coord, fitPoints, MAP_STYLE, toLngLat } from '@/lib/maps';
 import { supabase } from '@/lib/supabase';
 import { type Delivery, type DriverLocation, one, type Order } from '@/lib/types';
 import { useRealtime } from '@/lib/useRealtime';
+import { useRoadRoute } from '@/lib/useRoadRoute';
 import { useSmoothCoordinate } from '@/lib/useSmoothCoordinate';
 import { colors, radius, shadow, space } from '@/theme';
 
@@ -36,6 +37,8 @@ export default function OrderTracking() {
   const [sheetHeight, setSheetHeight] = useState(0);
   const [order, setOrder] = useState<Order | null>(null);
   const [location, setLocation] = useState<DriverLocation | null>(null);
+  // The path driven from the hub so far (kept after delivery).
+  const [route, setRoute] = useState<Coord[]>([]);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,6 +57,12 @@ export default function OrderTracking() {
     if (d) {
       const { data: loc } = await supabase.from('delivery_locations').select('*').eq('delivery_id', d.id).maybeSingle();
       setLocation((loc as DriverLocation) ?? null);
+      const { data: points } = await supabase
+        .from('delivery_route_points')
+        .select('lat, lng')
+        .eq('delivery_id', d.id)
+        .order('recorded_at');
+      setRoute((points ?? []).map((p) => ({ latitude: p.lat, longitude: p.lng })));
     }
   }, [id]);
 
@@ -66,23 +75,35 @@ export default function OrderTracking() {
 
   // Driver position, once a delivery exists.
   useRealtime(delivery ? `loc:${delivery.id}` : null, delivery ? [{ table: 'delivery_locations', filter: `delivery_id=eq.${delivery.id}` }] : [], (p) => {
-    if (p.new && typeof p.new === 'object' && 'lat' in p.new) setLocation(p.new as DriverLocation);
+    if (p.new && typeof p.new === 'object' && 'lat' in p.new) {
+      const next = p.new as DriverLocation;
+      setLocation(next);
+      if (delivery?.status === 'picked_up') setRoute((r) => [...r, { latitude: next.lat, longitude: next.lng }]);
+    }
   });
 
   const driver = useSmoothCoordinate(location ? { latitude: location.lat, longitude: location.lng } : null);
   const dropoff = order ? { latitude: order.dropoff_lat, longitude: order.dropoff_lng } : null;
   const pickup = delivery ? { latitude: delivery.pickup_lat, longitude: delivery.pickup_lng } : null;
 
+  // Road route still to drive: from the driver once picked up, else from the hub.
+  const onTheWay = delivery?.status === 'picked_up';
+  const routeFrom = onTheWay && location ? { latitude: location.lat, longitude: location.lng } : pickup;
+  const road = useRoadRoute(delivery && delivery.status !== 'cancelled' ? routeFrom : null, dropoff);
+  const showPlanned = Boolean(routeFrom && dropoff) && (delivery?.status === 'assigned' || onTheWay || (delivery?.status === 'delivered' && route.length < 2));
+  const planned = road?.coords ?? (routeFrom && dropoff ? [routeFrom, dropoff] : []);
+
   // Keep everything important in view.
   useEffect(() => {
-    const points = [dropoff, pickup, driver].filter(Boolean) as { latitude: number; longitude: number }[];
+    const points = [dropoff, pickup, driver, ...route, ...(road?.coords ?? [])].filter(Boolean) as Coord[];
     fitPoints(camera.current, points, { top: 120, right: 60, bottom: sheetHeight + 40, left: 60 });
-  }, [order?.id, delivery?.status, location?.delivery_id, mapReady, sheetHeight]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [order?.id, delivery?.status, location?.delivery_id, mapReady, sheetHeight, route.length > 1, road?.coords.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const eta = useMemo(() => {
-    if (!location || !order || delivery?.status !== 'picked_up') return null;
+    if (!location || !order || !onTheWay) return null;
+    if (road) return Math.max(1, Math.round(road.durationS / 60));
     return etaMinutes(distanceKm({ lat: location.lat, lng: location.lng }, { lat: order.dropoff_lat, lng: order.dropoff_lng }));
-  }, [location, order, delivery?.status]);
+  }, [location, order, onTheWay, road]);
 
   function confirmCancel() {
     if (!order) return;
@@ -137,17 +158,22 @@ export default function OrderTracking() {
       <StatusBar style="dark" />
       <Map style={StyleSheet.absoluteFill} mapStyle={MAP_STYLE} logo={false} compass={false} onDidFinishLoadingMap={() => setMapReady(true)}>
         <Camera ref={camera} initialViewState={{ center: [order.dropoff_lng, order.dropoff_lat], zoom: 13 }} />
-        {driver && dropoff && delivery?.status === 'picked_up' ? (
-          <GeoJSONSource
-            id="route"
-            data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [toLngLat(driver), toLngLat(dropoff)] } }}>
-            {/* Dark casing keeps the lime line readable on the light map. */}
-            <Layer id="route-casing" type="line" paint={{ 'line-color': colors.bg, 'line-width': 7 }} layout={{ 'line-cap': 'round' }} />
+        {route.length > 1 ? (
+          // The path actually driven: solid, with a dark casing.
+          <GeoJSONSource id="driven" data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: route.map(toLngLat) } }}>
+            <Layer id="driven-casing" type="line" paint={{ 'line-color': colors.bg, 'line-width': 8 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
+            <Layer id="driven-line" type="line" paint={{ 'line-color': colors.accent, 'line-width': 4 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
+          </GeoJSONSource>
+        ) : null}
+        {showPlanned ? (
+          // Road route (OSRM) still to drive; dashed. Straight line only if routing is unavailable.
+          <GeoJSONSource id="planned" data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: planned.map(toLngLat) } }}>
+            <Layer id="planned-casing" type="line" paint={{ 'line-color': colors.bg, 'line-width': 7 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
             <Layer
-              id="route-line"
+              id="planned-line"
               type="line"
-              paint={{ 'line-color': colors.accent, 'line-width': 3.5, 'line-dasharray': [2, 2] }}
-              layout={{ 'line-cap': 'round' }}
+              paint={{ 'line-color': onTheWay ? colors.accent : colors.info, 'line-width': 3.5, 'line-dasharray': [1.5, 1.5] }}
+              layout={{ 'line-cap': 'round', 'line-join': 'round' }}
             />
           </GeoJSONSource>
         ) : null}
