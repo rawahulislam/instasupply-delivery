@@ -157,17 +157,7 @@
 
     // Store analytical data in S3 for running ETL jobs over Iceberg Catalog
     // This feature is only available on the hosted platform.
-  // Every function verifies its own caller: the user functions with
-  // auth.getClaims() (works with the new asymmetric JWT signing keys, which the
-  // gateway's legacy verify_jwt check rejects), the webhook with Stripe's signature.
-  "functions": {
-    "create-order": { "verify_jwt": false },
-    "cancel-order": { "verify_jwt": false },
-    "driver-availability": { "verify_jwt": false },
-    "stripe-webhook": { "verify_jwt": false }
-  },
-
-  "analytics": {
+    "analytics": {
       "enabled": false,
       "max_namespaces": 5,
       "max_tables": 10,
@@ -190,6 +180,16 @@
       //   "documents-openai": {}
       // },
     }
+  },
+
+  // Every function verifies its own caller: the user functions with
+  // auth.getClaims() (works with the new asymmetric JWT signing keys, which the
+  // gateway's legacy verify_jwt check rejects), the webhook with Stripe's signature.
+  "functions": {
+    "create-order": { "verify_jwt": false, "import_map": "./functions/deno.json" },
+    "cancel-order": { "verify_jwt": false, "import_map": "./functions/deno.json" },
+    "driver-availability": { "verify_jwt": false, "import_map": "./functions/deno.json" },
+    "stripe-webhook": { "verify_jwt": false, "import_map": "./functions/deno.json" }
   },
 
   "auth": {

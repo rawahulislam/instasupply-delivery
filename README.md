@@ -12,7 +12,7 @@ The plan (tables, who can read and write each one, how money moves, assumptions)
 | Backend | Supabase: Postgres with RLS, Auth, Realtime, Edge Functions (Deno), pg_cron |
 | Payments | Stripe PaymentIntents and PaymentSheet, test mode. The webhook is the only thing that marks an order paid. |
 | Maps | Google Maps on both platforms (`react-native-maps` with `PROVIDER_GOOGLE`), dark map style |
-| Push | Expo push service, delivered through FCM (Android) and APNs (iOS) |
+| Push | Firebase Cloud Messaging HTTP v1, sent straight from the Edge Functions (Android) |
 | Native | `modules/battery-status`: Expo Modules API, Swift (`UIDevice`, `ProcessInfo`) and Kotlin (`BatteryManager`, `PowerManager`) |
 | UI | Custom dark theme and Lucide icons. No emojis. |
 
@@ -37,6 +37,7 @@ scripts/seed-users.mjs           creates the 2 test customers and 2 test drivers
 ```bash
 npm test            # Vitest: payment rules (pricing, webhook decisions, cancel/refund) + battery rule
 npm run test:db     # every migration on a throwaway local Postgres, then the security tests
+npm run test:e2e    # end-to-end against a deployed project (Stripe test mode), see below
 npm run typecheck
 npm run lint
 ```
@@ -53,6 +54,8 @@ npm run lint
 - A refund can't start after pickup.
 - Late location fixes are ignored.
 - The customer sees the driver's location only during an active delivery.
+
+`npm run test:e2e` runs against the deployed project. It signs in the four seeded users through the real password-then-phone-code flow and places an order through `create-order`. It pays the order the way PaymentSheet does, by confirming the PaymentIntent with Stripe's test card, then waits for **Stripe's webhook** to mark it paid. It then walks the driver through pickup, location and delivery. It also checks a cancel-and-refund and an unpaid cancel, and that the other customer and driver can't see any of it. It needs a test-mode `STRIPE_SECRET_KEY` in `supabase/.env`, and refuses to run with a live key.
 
 ## Setup
 
@@ -102,7 +105,7 @@ Deploy the functions:
 
 ```bash
 npx supabase secrets set --env-file supabase/.env
-npx supabase functions deploy
+npx supabase functions deploy --use-api      # no Docker needed
 ```
 
 Every function checks its own caller. The user functions use `auth.getClaims()` and also require the `second_factor` claim and the right role from the database. The webhook checks Stripe's signature. That's why `verify_jwt` is off in `config.jsonc`, which also keeps the functions working with the new asymmetric JWT signing keys.
@@ -115,14 +118,15 @@ Every function checks its own caller. The user functions use `auth.getClaims()` 
    - iOS: restrict it to bundle ID `ca.instasupply.delivery`.
 3. Put them in `GOOGLE_MAPS_ANDROID_API_KEY` and `GOOGLE_MAPS_IOS_API_KEY`.
 
-### 4. Push notifications
+### 4. Push notifications (Android)
 
-1. Run `npx eas login`, then `npx eas init`. Put the project ID in `EAS_PROJECT_ID`.
-2. Android:
-   - Create a Firebase project and add an Android app with package `ca.instasupply.delivery`.
-   - Download `google-services.json` to the repository root. Git ignores it.
-   - In Firebase, create a service account key for FCM V1 and upload it with `npx eas credentials` (Android > Google Service Account > FCM V1).
-3. iOS: `npx eas credentials` creates the APNs key. This needs an Apple Developer Program membership.
+The Edge Functions send through Firebase Cloud Messaging directly. They sign a short-lived Google token with a service account. This needs no Expo account.
+
+1. Create a Firebase project and add an Android app with package `ca.instasupply.delivery`. Download `google-services.json` to the repository root. Git ignores it.
+2. In Google Cloud IAM, create a service account with only the **Firebase Cloud Messaging API Admin** role, and create a JSON key for it.
+3. Base64 the key into `supabase/.env` as `FCM_SERVICE_ACCOUNT_B64`, then run `npx supabase secrets set --env-file supabase/.env`.
+
+Messages are data-only and high priority. `expo-notifications` builds the notification itself in every app state, and a tap opens the delivery.
 
 ### 5. Run and build
 
@@ -133,10 +137,11 @@ npx expo run:android        # or: npx expo run:ios     (local builds)
 npx expo start              # then open the dev build
 ```
 
-To build the Android APK on EAS, first add the `.env` values (and `google-services.json`, as a file variable named `GOOGLE_SERVICES_JSON`) to the EAS `preview` environment. Use `npx eas env:create` or the expo.dev dashboard. Then run:
+To build the APK locally (no EAS account needed):
 
 ```bash
-npx eas build -p android --profile preview
+npx expo prebuild --platform android
+cd android && ./gradlew assembleRelease     # android/app/build/outputs/apk/release/app-release.apk
 ```
 
 ## Test logins
@@ -206,9 +211,9 @@ The full access table is in PLAN.md.
 
 ## What's not finished
 
-- **iOS push when the app is closed.** This needs an APNs key, which needs a paid Apple Developer account. Without one, iOS is best effort; Android is the target for push in all three app states.
+- **iOS push.** This needs an APNs key, which needs a paid Apple Developer account, so the iOS app doesn't register for push. Android is the push target.
 - **Signing out doesn't end access immediately.** Edge Functions check the token's signature and expiry. They don't check whether the session was signed out, so a signed-out access token keeps working until it expires (1 hour by default).
 - **ETA and route line.** The ETA is a straight-line estimate at city speed, and the line on the map is straight. The Google Directions API would fix both but needs a server-side key and billing.
 - **Driver assignment** is "fewest active deliveries". It doesn't consider distance. There is no admin screen; drivers are created with the seed script.
-- **No integration tests for the Edge Functions.** The money rules are tested as pure functions, and the database rules with SQL tests. The functions themselves (Stripe calls, the webhook) have no automated test; they need a deployed project and Stripe test mode.
+- **The end-to-end test needs a deployed project.** `npm run test:e2e` covers the functions and the webhook, but it runs against a real project in Stripe test mode, not in CI.
 - **No tax or delivery fee.** Prices are in CAD.

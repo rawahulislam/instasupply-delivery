@@ -44,7 +44,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "test:db": "./scripts/test-db.sh",
-    "seed:users": "node --env-file=.env scripts/seed-users.mjs"
+    "seed:users": "node --env-file=.env scripts/seed-users.mjs",
+    "test:e2e": "node --env-file=.env --env-file=supabase/.env scripts/smoke-e2e.mjs"
   },
   "private": true
 }
