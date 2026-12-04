@@ -45,3 +45,4 @@ yarn-error.*
 supabase/.env
 google-services.json
 GoogleService-Info.plist
+modules/*/android/build/
