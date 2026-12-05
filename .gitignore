@@ -49,3 +49,6 @@ modules/*/android/build/
 
 # Seeded test logins (contains the shared test password)
 TEST_LOGINS.local.txt
+
+# Local chat exports (never commit)
+InstaSupply-AI-chat*.md
