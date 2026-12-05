@@ -141,6 +141,19 @@ npx expo run:android        # or: npx expo run:ios     (local builds)
 npx expo start              # then open the dev build
 ```
 
+**Development server URL.** When the development build opens, it asks for a development server URL. That's Metro, the JavaScript server started by `npx expo start`, on port 8081:
+
+| Where the app runs | URL to enter |
+| --- | --- |
+| iOS simulator | `http://localhost:8081` |
+| Android emulator | `http://10.0.2.2:8081` (the emulator's address for your computer) |
+| Phone on the same Wi-Fi | `http://<your computer's LAN IP>:8081`, for example `http://192.168.1.20:8081`. On a Mac: `ipconfig getifaddr en0` |
+| Android phone over USB | run `adb reverse tcp:8081 tcp:8081`, then use `http://localhost:8081` |
+
+`npx expo start` also prints this URL and a QR code. Scanning the QR code with the phone's camera opens the development build directly. If a phone on Wi-Fi can't connect, the network is probably blocking devices from reaching each other (common on office and guest Wi-Fi). Use USB, or `npx expo start --tunnel`. The macOS firewall may also ask to allow incoming connections for `node`.
+
+The release APK below doesn't need a development server: the JavaScript is bundled inside it.
+
 To build the APK locally (no EAS account needed):
 
 ```bash
