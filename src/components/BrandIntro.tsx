@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
 import { colors, fonts } from '@/theme';
 import { LogoMark } from './Logo';
@@ -46,7 +46,7 @@ export function BrandIntro() {
           opacity: words,
           transform: [{ translateY: words.interpolate({ inputRange: [0, 1], outputRange: [12, -6] }) }],
         }}>
-        <Txt color={colors.onInk} style={{ fontFamily: fonts['800'], fontSize: 30, letterSpacing: -0.8 }}>
+        <Txt color={colors.onInk} style={{ fontFamily: fonts['800'], fontSize: 30, letterSpacing: -0.8, ...IOS_WORDMARK }}>
           InstaSupply
         </Txt>
         <View style={styles.tagline}>
@@ -58,6 +58,10 @@ export function BrandIntro() {
     </Animated.View>
   );
 }
+
+// iOS clips text to its line height, and the body style's 21 is too short for
+// a 30 pt wordmark: give it a full line (Android already draws it whole).
+const IOS_WORDMARK = Platform.OS === 'ios' ? { lineHeight: 38 } : null;
 
 const styles = StyleSheet.create({
   root: { backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center', zIndex: 100 },

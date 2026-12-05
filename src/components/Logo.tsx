@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 
 import { colors, fonts } from '@/theme';
@@ -28,7 +28,13 @@ export function Logo({ size = 28, color = colors.onInk }: { size?: number; color
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.3 }}>
       <LogoMark size={size} color={color} />
-      <Txt color={color} style={{ fontFamily: fonts['800'], fontSize: size * 0.72, letterSpacing: -0.6 }}>
+      <Txt color={color} style={{
+          fontFamily: fonts['800'],
+          fontSize: size * 0.72,
+          letterSpacing: -0.6,
+          // iOS clips to the line height; the body style's 21 is too short at larger sizes.
+          ...(Platform.OS === 'ios' ? { lineHeight: Math.ceil(size * 0.72 * 1.3) } : null),
+        }}>
         InstaSupply
       </Txt>
     </View>
